@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tiến Phúc Studio — Game, Học tập, Robot</title>
+  <meta name="description" content="Xưởng sáng tạo của Tiến Phúc: game mini, app học hóa học và xe robot ZOOM:BIT lập trình bằng micro:bit.">
+  <meta name="theme-color" content="#0b0b10">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Be+Vietnam+Pro:wght@400;600;700&display=swap&subset=vietnamese" rel="stylesheet">
+  <link rel="stylesheet" href="css/site.css?v=3">
+  <script src="js/analytics.js"></script>
+</head>
+<body>
+
+  <header class="nav" id="nav">
+    <div class="wrap">
+      <a class="logo" href="./" aria-label="Trang chủ">
+        <span class="logo-mark">P</span>
+        <span>TIẾN PHÚC<br><small>STUDIO</small></span>
+      </a>
+      <nav class="nav-links" id="navLinks">
+        <a href="#du-an">Dự án</a>
+        <a href="games/">Game Hub</a>
+        <a href="hoa-hoc/">Hóa học</a>
+        <a href="zoom-bit/">ZOOM:BIT</a>
+        <a href="#gioi-thieu">Giới thiệu</a>
+      </nav>
+      <button class="nav-toggle" id="navToggle" aria-label="Mở menu"><span></span><span></span><span></span></button>
+    </div>
+  </header>
+
+  <section class="hero">
+    <canvas id="heroCanvas" aria-hidden="true"></canvas>
+    <div class="wrap">
+      <span class="eyebrow">Xưởng sáng tạo của một lập trình viên nhí</span>
+      <h1>Làm game.<br>Học <span class="hl">khoa học</span>.<br>Chế robot.</h1>
+      <p class="lead">Mọi thứ ở đây đều do Tiến Phúc tự lập trình: từ hơn 300 game mini, app học hóa học cho đến những bài lái xe robot micro:bit.</p>
+      <div class="hero-actions">
+        <a class="btn btn-sun" href="games/">Chơi ngay
+          <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+        </a>
+        <a class="btn btn-ghost" href="#du-an">Xem các dự án</a>
+      </div>
+    </div>
+    <div class="hero-art" aria-hidden="true">
+      <div class="float f1" data-art="robot"></div>
+      <div class="float f2" data-art="games"></div>
+      <div class="float f3" data-art="chem"></div>
+    </div>
+    <div class="scroll-hint" aria-hidden="true"></div>
+  </section>
+
+  <section class="section" id="du-an">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <h2>Các dự án</h2>
+        <p>Mỗi dự án là một trang riêng. Bấm vào thẻ để mở.</p>
+      </div>
+      <div class="sites" id="sites"></div>
+    </div>
+  </section>
+
+  <div class="wrap reveal">
+    <div class="stats">
+      <div class="stat"><b id="statGames">300+</b><span>game mini</span></div>
+      <div class="stat"><b>5</b><span>chủ đề hóa học</span></div>
+      <div class="stat"><b>10</b><span>bài robot</span></div>
+      <div class="stat"><b>3</b><span>công cụ lập trình</span></div>
+    </div>
+  </div>
+
+  <section class="section">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <h2>Mới nhất</h2>
+        <p>Những gì vừa ra lò trong xưởng.</p>
+      </div>
+      <div class="news">
+        <a class="news-item reveal" href="zoom-bit/">
+          <div class="thumb" style="background:linear-gradient(135deg,#0c4a6e,#0b0b10)" data-art="robot"></div>
+          <div class="body"><time>Tháng 10, 2026</time><h4>ZOOM:BIT: lái xe robot bằng code</h4><p>10 bài từ chữ chạy trên màn LED đến điều khiển từ xa bằng sóng radio.</p></div>
+        </a>
+        <a class="news-item reveal" href="hoa-hoc/">
+          <div class="thumb" style="background:linear-gradient(135deg,#0f5132,#0b0b10)" data-art="chem"></div>
+          <div class="body"><time>Tháng 10, 2026</time><h4>Vui Học Hóa ra mắt</h4><p>Ba thể của chất, hỗn hợp, dung dịch và kí hiệu nguyên tố, học mà chơi.</p></div>
+        </a>
+        <a class="news-item reveal" href="games/">
+          <div class="thumb" style="background:linear-gradient(135deg,#3b1d8f,#0b0b10)" data-art="games"></div>
+          <div class="body"><time>Tháng 10, 2026</time><h4>Trộm Trứng: bản đường dài</h4><p>120 màn chơi, trứng nở thành thú, nâng cấp không giới hạn.</p></div>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="gioi-thieu">
+    <div class="wrap about">
+      <div class="reveal">
+        <span class="eyebrow">Giới thiệu</span>
+        <h2>Xin chào, mình là Tiến Phúc.</h2>
+        <p>Mình thích game và công nghệ. Bắt đầu bằng việc kéo thả khối lệnh trong Scratch, rồi lập trình bo mạch micro:bit, và giờ viết code thật trong VS Code.</p>
+        <p>Trang này là nơi mình cất mọi thứ mình làm ra. Mời bạn chơi thử, học thử, và nếu có ý tưởng hay thì góp ý cho mình nhé!</p>
+      </div>
+      <div class="journey reveal">
+        <div class="step"><div class="n" style="background:#ffb000">1</div><div><b>Scratch</b><span>Kéo thả khối lệnh, làm game đầu tiên</span></div></div>
+        <div class="step"><div class="n" style="background:#38bdf8">2</div><div><b>micro:bit</b><span>Lập trình phần cứng, đèn LED, cảm biến, robot</span></div></div>
+        <div class="step"><div class="n" style="background:#4ade80">3</div><div><b>VS Code</b><span>HTML, CSS, JavaScript và React</span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div class="wrap">
+      <div class="cols">
+        <a class="logo" href="./"><span class="logo-mark">P</span><span>TIẾN PHÚC<br><small>STUDIO</small></span></a>
+        <div><h5>Dự án</h5><ul><li><a href="games/">Game Hub</a></li><li><a href="hoa-hoc/">Vui Học Hóa</a></li><li><a href="zoom-bit/">ZOOM:BIT</a></li></ul></div>
+        <div><h5>Trang</h5><ul><li><a href="#du-an">Dự án</a></li><li><a href="#gioi-thieu">Giới thiệu</a></li></ul></div>
+        <div><h5>Công cụ</h5><ul><li><a href="https://phuc61820.byethost8.com/up/">Tạo Link</a></li><li><a href="https://phuc61820.byethost8.com/games/?view=gop-y">Góp ý</a></li></ul></div>
+      </div>
+      <div class="bottom">
+        <span>Làm bằng HTML, CSS và JavaScript bởi Tiến Phúc.</span>
+        <span class="build" data-build-stamp title="Phiên bản đang chạy">...</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="js/sites.js?v=1"></script>
+  <script src="js/games-data.js?v=26"></script>
+  <script src="js/landing.js?v=1"></script>
+  <script src="js/version.js?v=2"></script>
+</body>
+</html>

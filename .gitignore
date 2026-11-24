@@ -1,0 +1,10 @@
+.DS_Store
+_*.png
+_*.html
+.env*
+_private/byet.env
+# sinh ra luc deploy, khong commit
+version.json
+
+# du lieu tool /up/ (chi tren server)
+up/data/
