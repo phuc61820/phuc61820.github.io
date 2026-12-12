@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ZOOM:BIT — Lập trình xe robot micro:bit | Tiến Phúc Studio</title>
+  <meta name="description" content="10 bài học lập trình xe robot ZOOM:BIT với micro:bit và MakeCode, kèm sân tập ảo lái xe ngay trên trình duyệt.">
+  <meta name="theme-color" content="#071a2e">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Be+Vietnam+Pro:wght@400;600;700&display=swap&subset=vietnamese" rel="stylesheet">
+  <link rel="stylesheet" href="../css/site.css?v=3">
+  <link rel="stylesheet" href="zoombit.css?v=1">
+  <script src="../js/analytics.js"></script>
+</head>
+<body class="zb">
+
+  <header class="nav" id="nav">
+    <div class="wrap">
+      <a class="logo" href="../" aria-label="Về trang chủ">
+        <span class="logo-mark">P</span>
+        <span>TIẾN PHÚC<br><small>STUDIO</small></span>
+      </a>
+      <nav class="nav-links" id="navLinks">
+        <a href="#chuan-bi">Chuẩn bị</a>
+        <a href="#bai-hoc">Bài học</a>
+        <a href="#san-tap">Sân tập</a>
+        <a href="#bo-kit">Bộ kit</a>
+        <a href="../">Trang chủ</a>
+      </nav>
+      <button class="nav-toggle" id="navToggle" aria-label="Mở menu"><span></span><span></span><span></span></button>
+    </div>
+  </header>
+
+  <section class="zb-hero">
+    <div class="wrap zb-hero-grid">
+      <div>
+        <span class="eyebrow">Robot · micro:bit · MakeCode</span>
+        <h1>ZOOM<span>:</span>BIT</h1>
+        <p class="lead">Lập trình chiếc xe robot của bạn từng bước một: hiện chữ, hát, bật đèn, chạy, rẽ, né vật cản, dò đường và điều khiển từ xa.</p>
+        <div class="hero-actions">
+          <a class="btn btn-sky" href="#bai-hoc" id="ctaLesson">Bắt đầu bài 1</a>
+          <a class="btn btn-ghost" href="#san-tap">Lái thử trên máy</a>
+        </div>
+        <div class="progress" aria-label="Tiến độ">
+          <div class="progress-bar"><i id="progressFill"></i></div>
+          <span id="progressText">Đã xong 0/10 bài</span>
+        </div>
+      </div>
+      <div class="zb-hero-art" aria-hidden="true">
+        <svg viewBox="0 0 400 260" fill="none">
+          <ellipse cx="200" cy="232" rx="150" ry="13" fill="#000" opacity=".35"/>
+          <path d="M20 222h360" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-dasharray="2 22" opacity=".25"/>
+          <rect x="82" y="110" width="236" height="86" rx="20" fill="#e2e8f0"/>
+          <rect x="82" y="110" width="236" height="22" rx="11" fill="#fff"/>
+          <rect x="146" y="64" width="108" height="60" rx="10" fill="#0f172a"/>
+          <g class="zb-eyes" fill="#ef4444"><rect x="162" y="78" width="10" height="10" rx="2"/><rect x="228" y="78" width="10" height="10" rx="2"/><rect x="170" y="102" width="60" height="8" rx="2"/></g>
+          <rect x="40" y="128" width="34" height="50" rx="10" fill="#38bdf8"/><rect x="326" y="128" width="34" height="50" rx="10" fill="#38bdf8"/>
+          <g class="zb-wheel"><circle cx="130" cy="200" r="30" fill="#1e293b"/><circle cx="130" cy="200" r="13" fill="#facc15"/></g>
+          <g class="zb-wheel"><circle cx="270" cy="200" r="30" fill="#1e293b"/><circle cx="270" cy="200" r="13" fill="#facc15"/></g>
+          <circle cx="330" cy="150" r="9" fill="#fef08a"/><path class="zb-beam" d="M342 140l52-18v58l-52-18z" fill="#fef08a" opacity=".35"/>
+          <g fill="#38bdf8"><circle cx="180" cy="152" r="7"/><circle cx="220" cy="152" r="7"/></g>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="chuan-bi">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <h2>Chuẩn bị</h2>
+        <p>Làm 3 bước này một lần, sau đó bài nào cũng dùng được.</p>
+      </div>
+      <div class="setup">
+        <div class="setup-step reveal">
+          <b>1</b>
+          <h4>Lắp xe</h4>
+          <p>Lắp theo sách hướng dẫn trong hộp. Cắm micro:bit vào bo REKA:BIT, lắp 4 pin AA và bật công tắc nguồn.</p>
+        </div>
+        <div class="setup-step reveal">
+          <b>2</b>
+          <h4>Mở MakeCode</h4>
+          <p>Vào <a href="https://makecode.microbit.org/" target="_blank" rel="noopener">makecode.microbit.org</a>, bấm <em>Dự án mới</em>. Nối micro:bit với máy tính bằng cáp USB.</p>
+        </div>
+        <div class="setup-step reveal">
+          <b>3</b>
+          <h4>Thêm extension ZOOM:BIT</h4>
+          <p>Bấm <em>Extensions</em>, dán link dưới đây rồi chọn <em>zoombit</em>. Các khối REKA:BIT (đèn RGB, servo) đi kèm theo.</p>
+          <div class="copy-line"><code>https://github.com/cytrontechnologies/pxt-zoombit</code><button class="copy" data-copy="https://github.com/cytrontechnologies/pxt-zoombit">Chép</button></div>
+        </div>
+      </div>
+      <p class="tip reveal"><b>Mẹo:</b> trong MakeCode, bấm nút <em>JavaScript</em> ở trên cùng rồi dán code của bài vào. Bấm lại <em>Blocks</em> là thấy các khối kéo thả tương ứng.</p>
+    </div>
+  </section>
+
+  <section class="section" id="bai-hoc">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <h2>10 bài học</h2>
+        <p>Đi theo thứ tự các chương trong sách ZOOM:BIT. Xong bài nào thì đánh dấu, máy sẽ nhớ giúp bạn.</p>
+      </div>
+      <div class="lessons" id="lessons"></div>
+    </div>
+  </section>
+
+  <section class="section" id="san-tap">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <h2>Sân tập ảo</h2>
+        <p>Chưa có xe bên cạnh? Xếp lệnh cho xe ảo chạy tới lá cờ. Code MakeCode tương ứng hiện ngay bên dưới.</p>
+      </div>
+      <div class="sim reveal">
+        <div class="sim-board">
+          <div class="sim-top">
+            <span id="simLevel">Màn 1</span>
+            <div class="sim-levels" id="simLevels"></div>
+          </div>
+          <canvas id="simCanvas" width="560" height="400"></canvas>
+          <p class="sim-msg" id="simMsg">Xếp lệnh rồi bấm Chạy.</p>
+        </div>
+        <div class="sim-side">
+          <div class="sim-palette">
+            <button data-cmd="F">Tiến 1 ô</button>
+            <button data-cmd="L">Rẽ trái</button>
+            <button data-cmd="R">Rẽ phải</button>
+            <button data-cmd="H">Bật/tắt đèn</button>
+          </div>
+          <ol class="sim-program" id="simProgram"></ol>
+          <div class="sim-actions">
+            <button class="btn btn-sky" id="simRun">Chạy</button>
+            <button class="btn btn-ghost" id="simUndo">Xóa lệnh cuối</button>
+            <button class="btn btn-ghost" id="simClear">Làm lại</button>
+          </div>
+          <div class="code">
+            <div class="code-head"><span>Code cho xe thật</span><button class="copy" data-copy-from="simCode">Chép</button></div>
+            <pre id="simCode"></pre>
+          </div>
+          <p class="note">Thời gian <code>basic.pause</code> chỉ là gợi ý: tùy pin và mặt sàn, hãy đo thử rồi chỉnh để xe đi đúng 1 ô và rẽ đúng 90 độ.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="bo-kit">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <h2>Bộ kit có gì</h2>
+        <p>ZOOM:BIT do Cytron làm, dùng bo mở rộng REKA:BIT. Chạy được với micro:bit V1 và V2.</p>
+      </div>
+      <div class="parts" id="parts"></div>
+      <div class="pins reveal">
+        <h3>Bộ phận nối với chân nào</h3>
+        <table>
+          <thead><tr><th>Bộ phận</th><th>Chân micro:bit</th><th>Gọi trong code</th></tr></thead>
+          <tbody>
+            <tr><td>Bánh trái / bánh phải</td><td>Motor 1 / Motor 2 (qua I2C)</td><td><code>zoombit.move</code>, <code>zoombit.turn</code>, <code>zoombit.setMotorsSpeed</code></td></tr>
+            <tr><td>Cảm biến siêu âm</td><td>Trig P2, Echo P12</td><td><code>zoombit.readUltrasonic()</code></td></tr>
+            <tr><td>Cảm biến dò line (Maker Line)</td><td>P1 (analog)</td><td><code>zoombit.isLineDetectedOn(...)</code></td></tr>
+            <tr><td>Đèn pha trái / phải</td><td>P13 / P15</td><td><code>zoombit.setHeadlight(...)</code></td></tr>
+            <tr><td>2 đèn RGB trên bo</td><td>P8</td><td><code>rekabit.setRgbPixelColor(...)</code></td></tr>
+            <tr><td>Servo "đầu" xe</td><td>Cổng S1 (qua I2C)</td><td><code>rekabit.setServoPosition(...)</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div class="wrap">
+      <div class="cols">
+        <a class="logo" href="../"><span class="logo-mark">P</span><span>TIẾN PHÚC<br><small>STUDIO</small></span></a>
+        <div><h5>Dự án</h5><ul><li><a href="../games/">Game Hub</a></li><li><a href="../hoa-hoc/">Vui Học Hóa</a></li><li><a href="./">ZOOM:BIT</a></li></ul></div>
+        <div><h5>Tài liệu gốc</h5><ul>
+          <li><a href="https://sites.google.com/cytron.io/zoombit-resource-hub/" target="_blank" rel="noopener">ZOOM:BIT Resource Hub</a></li>
+          <li><a href="https://github.com/CytronTechnologies/pxt-zoombit" target="_blank" rel="noopener">Extension pxt-zoombit</a></li>
+          <li><a href="https://www.cytrontech.vn/p-zoombit-robot-car-kit-for-microbit" target="_blank" rel="noopener">Cytron Việt Nam</a></li>
+        </ul></div>
+      </div>
+      <div class="bottom">
+        <span>Bài học viết lại bằng tiếng Việt dựa trên sách ZOOM:BIT của Cytron.</span>
+        <span class="build" data-build-stamp title="Phiên bản đang chạy">...</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="zoombit.js?v=1"></script>
+  <script src="../js/version.js?v=2"></script>
+</body>
+</html>

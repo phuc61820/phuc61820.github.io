@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🧪 Vui Học Hóa — Lớp 5</title>
+  <meta name="description" content="Game học hóa học cơ bản cho học sinh lớp 5 — chủ đề Chất: ba thể, hỗn hợp, dung dịch, biến đổi hóa học.">
+  <script src="../js/theme.js"></script>
+  <script src="../js/analytics.js"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(160deg, #0f172a 0%, #1e1b4b 50%, #312e81 100%);
+      color: #f1f5f9;
+    }
+    #themeToggle {
+      position: fixed; top: 14px; right: 14px; z-index: 99;
+      background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.25);
+      color: #fff; font-size: 20px; width: 42px; height: 42px;
+      border-radius: 50%; cursor: pointer;
+    }
+    .wrap { max-width: 860px; margin: 0 auto; padding: 24px 16px 60px; }
+    .btn {
+      border: none; border-radius: 14px; cursor: pointer;
+      font-size: 16px; font-weight: 600; padding: 12px 20px;
+      font-family: inherit; transition: transform .12s;
+    }
+    .btn:active { transform: scale(0.96); }
+    .card {
+      background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 18px; padding: 18px;
+    }
+    .pop { animation: pop .3s ease; }
+    @keyframes pop { from { transform: scale(.8); opacity: 0 } to { transform: scale(1); opacity: 1 } }
+    .shake { animation: shake .4s; }
+    @keyframes shake { 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
+    body.light-mode { background: linear-gradient(160deg,#e0f2fe,#ede9fe); color: #1e293b; }
+    body.light-mode .card { background: rgba(255,255,255,0.75); border-color: rgba(0,0,0,0.1); }
+    body.light-mode #themeToggle { background: rgba(0,0,0,0.08); color:#1e293b; border-color: rgba(0,0,0,0.15); }
+  </style>
+</head>
+<body>
+  <button id="themeToggle" onclick="toggleMode()">☀️</button>
+  <div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useRef } = React;
+
+const SAVE_KEY = 'vuihochoa_progress';
+const loadSave = () => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch { return {}; } };
+const putSave = (o) => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(o)); } catch {} };
+
+/* ========== Dữ liệu bài học — bám chủ đề "Chất", Khoa học lớp 5 ========== */
+
+const STATES = [
+  { id:'ran',  ten:'Thể rắn',  icon:'🧊', mo:'Hạt xếp sát nhau, giữ nguyên hình dạng.', vd:'Nước đá, viên bi, cục muối' },
+  { id:'long', ten:'Thể lỏng', icon:'💧', mo:'Hạt trượt lên nhau, chảy theo bình chứa.', vd:'Nước, dầu ăn, sữa' },
+  { id:'khi',  ten:'Thể khí',  icon:'💨', mo:'Hạt bay tự do, lan ra đầy bình.', vd:'Hơi nước, không khí' },
+];
+
+const SORT_ITEMS = [
+  { ten:'Nước muối',        icon:'🧂', dap:'dungdich', vi:'Muối tan hết, nước trong suốt.' },
+  { ten:'Nước đường',       icon:'🍬', dap:'dungdich', vi:'Đường tan hoàn toàn trong nước.' },
+  { ten:'Cát + nước',       icon:'🏖️', dap:'honhop',   vi:'Cát không tan, lắng xuống đáy.' },
+  { ten:'Dầu ăn + nước',    icon:'🫗', dap:'honhop',   vi:'Dầu nổi thành lớp riêng, không tan.' },
+  { ten:'Nước chanh đã lọc',icon:'🍋', dap:'dungdich', vi:'Các chất đã hòa tan đều vào nước.' },
+  { ten:'Gạo + đỗ',         icon:'🌾', dap:'honhop',   vi:'Hai loại hạt trộn lẫn, vẫn tách ra được.' },
+  { ten:'Sắt vụn + cát',    icon:'🧲', dap:'honhop',   vi:'Trộn lẫn nhưng mỗi chất giữ tính chất riêng.' },
+  { ten:'Nước mắm pha',     icon:'🥣', dap:'dungdich', vi:'Hòa tan đều, nhìn trong, không lắng.' },
+];
+
+const CHANGES = [
+  { ten:'Đốt tờ giấy',         icon:'🔥', dap:'hoahoc', dau:'Giấy cháy thành tro — chất mới!' },
+  { ten:'Nước đá tan',          icon:'🧊', dap:'vatli',  dau:'Vẫn là nước, chỉ đổi thể.' },
+  { ten:'Đinh sắt bị gỉ',       icon:'🔩', dap:'hoahoc', dau:'Sắt đổi màu nâu đỏ — chất mới!' },
+  { ten:'Hòa tan đường',        icon:'🍚', dap:'vatli',  dau:'Đường vẫn là đường, chỉ tan ra.' },
+  { ten:'Sữa để lâu bị chua',   icon:'🥛', dap:'hoahoc', dau:'Đổi mùi vị — chất mới sinh ra.' },
+  { ten:'Xé nhỏ tờ giấy',       icon:'📄', dap:'vatli',  dau:'Chỉ đổi hình dạng, vẫn là giấy.' },
+  { ten:'Vắt chanh vào sữa',    icon:'🍋', dap:'hoahoc', dau:'Sữa vẩn đục, kết tủa — chất mới!' },
+  { ten:'Đun nước sôi bốc hơi', icon:'♨️', dap:'vatli',  dau:'Nước thành hơi nước, vẫn là nước.' },
+];
+
+const SEPARATE = [
+  { ten:'Cát lẫn trong nước',  icon:'🏖️', dap:'loc',    giai:'Dùng phễu + giấy lọc: cát ở lại, nước chảy qua.' },
+  { ten:'Muối tan trong nước', icon:'🧂', dap:'bayhoi', giai:'Đun cho nước bay hơi, muối đọng lại.' },
+  { ten:'Sắt vụn lẫn cát',     icon:'🧲', dap:'namcham', giai:'Nam châm hút sắt, cát ở lại.' },
+  { ten:'Bã chè trong nước chè',icon:'🍵', dap:'loc',    giai:'Lọc qua rây để giữ lại bã.' },
+];
+const TOOLS = [
+  { id:'loc',     ten:'Lọc',       icon:'⏳' },
+  { id:'bayhoi',  ten:'Bay hơi',   icon:'♨️' },
+  { id:'namcham', ten:'Nam châm',  icon:'🧲' },
+];
+
+const ELEMENTS = [
+  { kh:'H',  ten:'Hiđro',  vd:'có trong nước' },
+  { kh:'O',  ten:'Oxi',    vd:'khí ta hít thở' },
+  { kh:'C',  ten:'Cacbon', vd:'có trong than' },
+  { kh:'Fe', ten:'Sắt',    vd:'làm đinh, dao' },
+  { kh:'Cu', ten:'Đồng',   vd:'làm dây điện' },
+  { kh:'Au', ten:'Vàng',   vd:'làm trang sức' },
+];
+
+const LINKS = [
+  { ten:'PhET — thí nghiệm ảo (có tiếng Việt)', url:'https://phet.colorado.edu/vi/', icon:'🔬',
+    mo:'Kéo thanh nhiệt độ để xem hạt chuyển từ rắn sang lỏng, khí.' },
+  { ten:'YouTube — Sự biến đổi hóa học (Khoa học 5)', icon:'▶️',
+    url:'https://www.youtube.com/results?search_query=khoa+h%E1%BB%8Dc+l%E1%BB%9Bp+5+s%E1%BB%B1+bi%E1%BA%BFn+%C4%91%E1%BB%95i+h%C3%B3a+h%E1%BB%8Dc',
+    mo:'Video bài giảng theo đúng sách giáo khoa.' },
+  { ten:'YouTube — Hỗn hợp và dung dịch', icon:'▶️',
+    url:'https://www.youtube.com/results?search_query=khoa+h%E1%BB%8Dc+l%E1%BB%9Bp+5+h%E1%BB%97n+h%E1%BB%A3p+v%C3%A0+dung+d%E1%BB%8Bch',
+    mo:'Xem thí nghiệm tách muối ra khỏi nước muối.' },
+  { ten:'YouTube — Thí nghiệm hóa học vui cho trẻ em', icon:'🎈',
+    url:'https://www.youtube.com/results?search_query=th%C3%AD+nghi%E1%BB%87m+h%C3%B3a+h%E1%BB%8Dc+vui+cho+tr%E1%BA%BB+em',
+    mo:'Núi lửa baking soda, bong bóng tự phồng...' },
+];
+
+/* ========== Thành phần dùng chung ========== */
+
+function Diem({ diem, tong }) {
+  return <div style={{fontSize:15, opacity:.85}}>⭐ {diem}/{tong}</div>;
+}
+
+function KetThuc({ diem, tong, onLai, onVe }) {
+  const pct = Math.round(diem / tong * 100);
+  const loi = pct === 100 ? 'Tuyệt vời! Con nắm chắc bài rồi! 🏆'
+            : pct >= 70  ? 'Giỏi lắm! Cố thêm chút nữa nhé 💪'
+            : pct >= 40  ? 'Khá rồi! Thử lại để nhớ lâu hơn 🌱'
+                         : 'Không sao, làm lại là nhớ ngay thôi! 🤗';
+  return (
+    <div className="card pop" style={{textAlign:'center'}}>
+      <div style={{fontSize:56}}>{pct === 100 ? '🏆' : pct >= 70 ? '🎉' : '🌱'}</div>
+      <h2 style={{margin:'8px 0'}}>Được {diem}/{tong} sao</h2>
+      <p style={{opacity:.85, marginTop:0}}>{loi}</p>
+      <div style={{display:'flex', gap:10, justifyContent:'center', flexWrap:'wrap', marginTop:16}}>
+        <button className="btn" style={{background:'#8b5cf6', color:'#fff'}} onClick={onLai}>🔁 Chơi lại</button>
+        <button className="btn" style={{background:'rgba(255,255,255,0.15)', color:'inherit'}} onClick={onVe}>🏠 Về trang chính</button>
+      </div>
+    </div>
+  );
+}
+
+/* ========== Game 1: Ba thể của chất ========== */
+
+function GameTheChat({ onXong, onVe }) {
+  const [nhiet, setNhiet] = useState(25);
+  const the = nhiet <= 0 ? 'ran' : nhiet < 100 ? 'long' : 'khi';
+  const info = STATES.find(s => s.id === the);
+  const [hoi, setHoi] = useState(false);
+  const [buoc, setBuoc] = useState(0);
+  const [diem, setDiem] = useState(0);
+  const CAU = [
+    { h:'Nước ở 0°C trở xuống là thể gì?', a:'ran' },
+    { h:'Nước ở 50°C là thể gì?', a:'long' },
+    { h:'Nước ở 100°C trở lên biến thành thể gì?', a:'khi' },
+  ];
+  const [chon, setChon] = useState(null);
+
+  if (hoi && buoc >= CAU.length) {
+    return <KetThuc diem={diem} tong={CAU.length} onLai={() => { setHoi(false); setBuoc(0); setDiem(0); setChon(null); }} onVe={onVe} />;
+  }
+
+  const hat = [];
+  for (let i = 0; i < 18; i++) {
+    const r = the === 'ran' ? 0 : the === 'long' ? 6 : 26;
+    hat.push(<div key={i} style={{
+      position:'absolute', width:14, height:14, borderRadius:'50%',
+      background: the==='khi' ? '#93c5fd' : the==='long' ? '#60a5fa' : '#3b82f6',
+      left: `${12 + (i % 6) * 14 + (Math.random()-.5) * r}%`,
+      top:  `${(the==='khi' ? 10 : 48) + Math.floor(i/6) * 13 + (Math.random()-.5) * r}%`,
+      transition:'all .5s',
+    }} />);
+  }
+
+  return (
+    <div>
+      <button className="btn" style={{background:'rgba(255,255,255,0.12)', color:'inherit', marginBottom:14}} onClick={onVe}>← Quay lại</button>
+      <div className="card">
+        <h2 style={{marginTop:0}}>🧊 Ba thể của chất</h2>
+        {!hoi ? <>
+          <p style={{opacity:.85}}>Kéo thanh nhiệt độ xem nước đổi thể nhé!</p>
+          <div style={{position:'relative', height:180, background:'rgba(0,0,0,0.25)', borderRadius:14, overflow:'hidden', marginBottom:12}}>
+            {hat}
+          </div>
+          <div style={{textAlign:'center', fontSize:40}}>{info.icon}</div>
+          <div style={{textAlign:'center', fontWeight:700, fontSize:20}}>{info.ten} — {nhiet}°C</div>
+          <p style={{textAlign:'center', opacity:.85, margin:'6px 0 2px'}}>{info.mo}</p>
+          <p style={{textAlign:'center', opacity:.6, fontSize:14, marginTop:0}}>Ví dụ: {info.vd}</p>
+          <input type="range" min="-20" max="120" value={nhiet}
+            onChange={e => setNhiet(+e.target.value)}
+            style={{width:'100%', margin:'10px 0'}} />
+          <button className="btn" style={{background:'#22c55e', color:'#fff', width:'100%'}} onClick={() => setHoi(true)}>
+            Mình hiểu rồi — Làm câu hỏi ✏️
+          </button>
+        </> : <>
+          <Diem diem={diem} tong={CAU.length} />
+          <h3>{CAU[buoc].h}</h3>
+          <div style={{display:'grid', gap:10}}>
+            {STATES.map(s => {
+              const dung = s.id === CAU[buoc].a;
+              const bg = chon == null ? 'rgba(255,255,255,0.1)'
+                       : s.id === chon ? (dung ? '#16a34a' : '#dc2626')
+                       : dung ? '#16a34a' : 'rgba(255,255,255,0.1)';
+              return <button key={s.id} className="btn" style={{background:bg, color:'#fff', textAlign:'left'}}
+                disabled={chon != null}
+                onClick={() => { setChon(s.id); if (dung) setDiem(d => d+1);
+                  setTimeout(() => { setChon(null); setBuoc(b => b+1); }, 1100); }}>
+                {s.icon} {s.ten}
+              </button>;
+            })}
+          </div>
+        </>}
+      </div>
+    </div>
+  );
+}
+
+/* ========== Game 2: Hỗn hợp hay dung dịch ========== */
+
+function GameHonHop({ onVe }) {
+  const [i, setI] = useState(0);
+  const [diem, setDiem] = useState(0);
+  const [pt, setPt] = useState(null);
+  const items = SORT_ITEMS;
+
+  if (i >= items.length) return <KetThuc diem={diem} tong={items.length} onLai={() => { setI(0); setDiem(0); setPt(null); }} onVe={onVe} />;
+  const it = items[i];
+
+  const tra = (ch) => {
+    const dung = ch === it.dap;
+    if (dung) setDiem(d => d+1);
+    setPt({ dung, vi: it.vi });
+    setTimeout(() => { setPt(null); setI(x => x+1); }, 1600);
+  };
+
+  return (
+    <div>
+      <button className="btn" style={{background:'rgba(255,255,255,0.12)', color:'inherit', marginBottom:14}} onClick={onVe}>← Quay lại</button>
+      <div className="card">
+        <Diem diem={diem} tong={items.length} />
+        <h2 style={{marginTop:6}}>🥣 Hỗn hợp hay dung dịch?</h2>
+        <div style={{background:'rgba(255,255,255,0.08)', borderRadius:12, padding:'10px 14px', fontSize:14, opacity:.9, marginBottom:14}}>
+          💡 <b>Hỗn hợp:</b> các chất trộn lẫn, mỗi chất <b>giữ tính chất riêng</b> (nhìn thấy, lắng, nổi).<br/>
+          💡 <b>Dung dịch:</b> chất tan <b>hòa tan hoàn toàn</b>, nhìn trong suốt.
+        </div>
+        <div className={'pop ' + (pt && !pt.dung ? 'shake' : '')} style={{textAlign:'center', padding:'18px 0'}} key={i}>
+          <div style={{fontSize:64}}>{it.icon}</div>
+          <div style={{fontSize:22, fontWeight:700}}>{it.ten}</div>
+        </div>
+        {pt ? (
+          <div className="card pop" style={{background: pt.dung ? 'rgba(22,163,74,.25)' : 'rgba(220,38,38,.25)'}}>
+            <b>{pt.dung ? '✅ Chính xác!' : '❌ Chưa đúng'}</b><div style={{marginTop:4}}>{pt.vi}</div>
+          </div>
+        ) : (
+          <div style={{display:'flex', gap:10}}>
+            <button className="btn" style={{flex:1, background:'#f59e0b', color:'#fff'}} onClick={() => tra('honhop')}>🥣 Hỗn hợp</button>
+            <button className="btn" style={{flex:1, background:'#3b82f6', color:'#fff'}} onClick={() => tra('dungdich')}>💧 Dung dịch</button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ========== Game 3: Biến đổi vật lí hay hóa học ========== */
+
+function GameBienDoi({ onVe }) {
+  const [i, setI] = useState(0);
+  const [diem, setDiem] = useState(0);
+  const [pt, setPt] = useState(null);
+  const items = CHANGES;
+
+  if (i >= items.length) return <KetThuc diem={diem} tong={items.length} onLai={() => { setI(0); setDiem(0); setPt(null); }} onVe={onVe} />;
+  const it = items[i];
+  const tra = (ch) => {
+    const dung = ch === it.dap;
+    if (dung) setDiem(d => d+1);
+    setPt({ dung, dau: it.dau });
+    setTimeout(() => { setPt(null); setI(x => x+1); }, 1600);
+  };
+
+  return (
+    <div>
+      <button className="btn" style={{background:'rgba(255,255,255,0.12)', color:'inherit', marginBottom:14}} onClick={onVe}>← Quay lại</button>
+      <div className="card">
+        <Diem diem={diem} tong={items.length} />
+        <h2 style={{marginTop:6}}>🔥 Biến đổi gì đây?</h2>
+        <div style={{background:'rgba(255,255,255,0.08)', borderRadius:12, padding:'10px 14px', fontSize:14, opacity:.9, marginBottom:14}}>
+          💡 <b>Biến đổi hóa học:</b> sinh ra <b>chất mới</b>. Dấu hiệu: đổi màu, đổi mùi vị, sủi bọt khí, vẩn đục.<br/>
+          💡 <b>Biến đổi vật lí:</b> chỉ đổi <b>thể hoặc hình dạng</b>, vẫn là chất cũ.
+        </div>
+        <div className={'pop ' + (pt && !pt.dung ? 'shake' : '')} style={{textAlign:'center', padding:'18px 0'}} key={i}>
+          <div style={{fontSize:64}}>{it.icon}</div>
+          <div style={{fontSize:22, fontWeight:700}}>{it.ten}</div>
+        </div>
+        {pt ? (
+          <div className="card pop" style={{background: pt.dung ? 'rgba(22,163,74,.25)' : 'rgba(220,38,38,.25)'}}>
+            <b>{pt.dung ? '✅ Giỏi quá!' : '❌ Chưa đúng rồi'}</b><div style={{marginTop:4}}>{pt.dau}</div>
+          </div>
+        ) : (
+          <div style={{display:'flex', gap:10}}>
+            <button className="btn" style={{flex:1, background:'#06b6d4', color:'#fff'}} onClick={() => tra('vatli')}>🧊 Vật lí</button>
+            <button className="btn" style={{flex:1, background:'#ef4444', color:'#fff'}} onClick={() => tra('hoahoc')}>🔥 Hóa học</button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ========== Game 4: Tách chất ========== */
+
+function GameTachChat({ onVe }) {
+  const [i, setI] = useState(0);
+  const [diem, setDiem] = useState(0);
+  const [pt, setPt] = useState(null);
+  const items = SEPARATE;
+
+  if (i >= items.length) return <KetThuc diem={diem} tong={items.length} onLai={() => { setI(0); setDiem(0); setPt(null); }} onVe={onVe} />;
+  const it = items[i];
+
+  return (
+    <div>
+      <button className="btn" style={{background:'rgba(255,255,255,0.12)', color:'inherit', marginBottom:14}} onClick={onVe}>← Quay lại</button>
+      <div className="card">
+        <Diem diem={diem} tong={items.length} />
+        <h2 style={{marginTop:6}}>⏳ Tách chất ra khỏi hỗn hợp</h2>
+        <p style={{opacity:.85, marginTop:0}}>Chọn dụng cụ phù hợp để tách:</p>
+        <div className={'pop ' + (pt && !pt.dung ? 'shake' : '')} style={{textAlign:'center', padding:'14px 0'}} key={i}>
+          <div style={{fontSize:60}}>{it.icon}</div>
+          <div style={{fontSize:21, fontWeight:700}}>{it.ten}</div>
+        </div>
+        {pt ? (
+          <div className="card pop" style={{background: pt.dung ? 'rgba(22,163,74,.25)' : 'rgba(220,38,38,.25)'}}>
+            <b>{pt.dung ? '✅ Đúng rồi!' : '❌ Cách này chưa hợp'}</b><div style={{marginTop:4}}>{pt.giai}</div>
+          </div>
+        ) : (
+          <div style={{display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:10}}>
+            {TOOLS.map(t => (
+              <button key={t.id} className="btn" style={{background:'rgba(255,255,255,0.14)', color:'inherit', padding:'16px 8px'}}
+                onClick={() => {
+                  const dung = t.id === it.dap;
+                  if (dung) setDiem(d => d+1);
+                  setPt({ dung, giai: it.giai });
+                  setTimeout(() => { setPt(null); setI(x => x+1); }, 1700);
+                }}>
+                <div style={{fontSize:30}}>{t.icon}</div>{t.ten}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ========== Game 5: Kí hiệu nguyên tố (làm quen lớp 8) ========== */
+
+function GameNguyenTo({ onVe }) {
+  const [i, setI] = useState(0);
+  const [diem, setDiem] = useState(0);
+  const [chon, setChon] = useState(null);
+  const list = ELEMENTS;
+  const [luaChon] = useState(() => list.map((e, idx) => {
+    const sai = list.filter((_, j) => j !== idx).sort(() => Math.random()-.5).slice(0, 2);
+    return [e, ...sai].sort(() => Math.random()-.5);
+  }));
+
+  if (i >= list.length) return <KetThuc diem={diem} tong={list.length} onLai={() => { setI(0); setDiem(0); setChon(null); }} onVe={onVe} />;
+  const dung = list[i];
+
+  return (
+    <div>
+      <button className="btn" style={{background:'rgba(255,255,255,0.12)', color:'inherit', marginBottom:14}} onClick={onVe}>← Quay lại</button>
+      <div className="card">
+        <Diem diem={diem} tong={list.length} />
+        <h2 style={{marginTop:6}}>🔤 Kí hiệu nguyên tố</h2>
+        <p style={{opacity:.75, fontSize:14, marginTop:0}}>Lên lớp 8 con sẽ học kĩ phần này — giờ làm quen trước cho vui nhé!</p>
+        <div className="pop" key={i} style={{textAlign:'center', padding:'20px 0'}}>
+          <div style={{
+            display:'inline-block', minWidth:96, padding:'16px 22px',
+            background:'linear-gradient(135deg,#6366f1,#a855f7)', borderRadius:16,
+            fontSize:44, fontWeight:800, color:'#fff'
+          }}>{dung.kh}</div>
+          <div style={{marginTop:10, opacity:.8}}>Kí hiệu này là nguyên tố nào?</div>
+        </div>
+        <div style={{display:'grid', gap:10}}>
+          {luaChon[i].map(o => {
+            const laDung = o.kh === dung.kh;
+            const bg = chon == null ? 'rgba(255,255,255,0.12)'
+                     : o.kh === chon ? (laDung ? '#16a34a' : '#dc2626')
+                     : laDung ? '#16a34a' : 'rgba(255,255,255,0.12)';
+            return <button key={o.kh} className="btn" style={{background:bg, color: chon==null?'inherit':'#fff'}}
+              disabled={chon != null}
+              onClick={() => { setChon(o.kh); if (laDung) setDiem(d => d+1);
+                setTimeout(() => { setChon(null); setI(x => x+1); }, 1200); }}>
+              {o.ten}
+            </button>;
+          })}
+        </div>
+        {chon && <p style={{textAlign:'center', marginBottom:0, opacity:.85}}>💡 {dung.kh} = {dung.ten} ({dung.vd})</p>}
+      </div>
+    </div>
+  );
+}
+
+/* ========== Kho video & thí nghiệm ========== */
+
+function KhoLink({ onVe }) {
+  return (
+    <div>
+      <button className="btn" style={{background:'rgba(255,255,255,0.12)', color:'inherit', marginBottom:14}} onClick={onVe}>← Quay lại</button>
+      <div className="card">
+        <h2 style={{marginTop:0}}>📺 Xem thêm cho vui</h2>
+        <p style={{opacity:.8, marginTop:0, fontSize:14}}>Nhờ bố mẹ xem cùng nhé — mở ra tab mới.</p>
+        <div style={{display:'grid', gap:12}}>
+          {LINKS.map(l => (
+            <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer"
+               style={{textDecoration:'none', color:'inherit'}}>
+              <div className="card" style={{display:'flex', gap:14, alignItems:'center'}}>
+                <div style={{fontSize:32}}>{l.icon}</div>
+                <div>
+                  <div style={{fontWeight:700}}>{l.ten} ↗</div>
+                  <div style={{opacity:.75, fontSize:14}}>{l.mo}</div>
+                </div>
+              </div>
+            </a>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ========== Trang chính ========== */
+
+const MENU = [
+  { id:'the',    ten:'Ba thể của chất',      icon:'🧊', mo:'Rắn, lỏng, khí — kéo nhiệt độ xem đổi thể', mau:'#3b82f6' },
+  { id:'honhop', ten:'Hỗn hợp hay dung dịch',icon:'🥣', mo:'Phân loại 8 thứ quen thuộc trong bếp',       mau:'#f59e0b' },
+  { id:'biendoi',ten:'Biến đổi gì đây?',     icon:'🔥', mo:'Vật lí hay hóa học — tìm dấu hiệu chất mới', mau:'#ef4444' },
+  { id:'tach',   ten:'Tách chất',            icon:'⏳', mo:'Lọc, bay hơi hay nam châm?',                 mau:'#10b981' },
+  { id:'nguyento',ten:'Kí hiệu nguyên tố',   icon:'🔤', mo:'Làm quen H, O, C, Fe... trước khi lên lớp 8', mau:'#a855f7' },
+  { id:'link',   ten:'Xem thêm cho vui',     icon:'📺', mo:'Video & thí nghiệm ảo ngoài trang',          mau:'#06b6d4' },
+];
+
+function App() {
+  const [man, setMan] = useState('home');
+  const [xong, setXong] = useState(() => loadSave().xong || {});
+  const ve = () => setMan('home');
+
+  useEffect(() => { putSave({ ...loadSave(), xong }); }, [xong]);
+
+  if (man === 'the')      return <div className="wrap"><GameTheChat onVe={ve} /></div>;
+  if (man === 'honhop')   return <div className="wrap"><GameHonHop onVe={ve} /></div>;
+  if (man === 'biendoi')  return <div className="wrap"><GameBienDoi onVe={ve} /></div>;
+  if (man === 'tach')     return <div className="wrap"><GameTachChat onVe={ve} /></div>;
+  if (man === 'nguyento') return <div className="wrap"><GameNguyenTo onVe={ve} /></div>;
+  if (man === 'link')     return <div className="wrap"><KhoLink onVe={ve} /></div>;
+
+  return (
+    <div className="wrap">
+      <div style={{textAlign:'center', marginBottom:24}}>
+        <div style={{fontSize:64}}>🧪</div>
+        <h1 style={{margin:'4px 0', fontSize:34}}>Vui Học Hóa</h1>
+        <p style={{opacity:.8, margin:0}}>Hóa học vỡ lòng cho học sinh lớp 5</p>
+        <p style={{opacity:.55, margin:'6px 0 0', fontSize:13}}>
+          Bám chủ đề <b>“Chất”</b> — môn Khoa học lớp 5
+        </p>
+      </div>
+
+      <div style={{display:'grid', gap:14}}>
+        {MENU.map(m => (
+          <button key={m.id} className="btn" onClick={() => setMan(m.id)}
+            style={{
+              background:'rgba(255,255,255,0.08)', border:'1px solid rgba(255,255,255,0.15)',
+              color:'inherit', textAlign:'left', display:'flex', alignItems:'center', gap:16, padding:16
+            }}>
+            <div style={{
+              fontSize:30, width:56, height:56, flexShrink:0, borderRadius:14,
+              background:m.mau, display:'flex', alignItems:'center', justifyContent:'center'
+            }}>{m.icon}</div>
+            <div>
+              <div style={{fontSize:18, fontWeight:700}}>{m.ten}</div>
+              <div style={{opacity:.72, fontSize:14, fontWeight:400}}>{m.mo}</div>
+            </div>
+          </button>
+        ))}
+      </div>
+
+      <div style={{textAlign:'center', marginTop:28, opacity:.6, fontSize:13}}>
+        <a href="../" style={{color:'inherit'}}>← Về trang chủ</a>
+        <div id="buildStamp" style={{marginTop:8}}></div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+
+</script>
+<script src="../js/version.js?v=2"></script>
+</body>
+</html>
