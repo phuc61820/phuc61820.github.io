@@ -1,0 +1,34 @@
+/* ============================================================
+   Bìa game theo thể loại: mỗi thể loại một màu + một hoạ tiết vẽ bằng CSS.
+   Dùng chung cho Game Hub (/games/) và tool Tạo Link (/up/).
+   Thêm thể loại mới: thêm .c-<id> (màu) và .m-<id>::before (hoạ tiết).
+   ============================================================ */
+.cover { position: relative; overflow: hidden; color: #15130F; isolation: isolate; background-color: #C9C3B6; }
+.cover::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+
+.c-arcade     { background-color: #FF6A3D; }
+.c-tycoon     { background-color: #F5C02E; }
+.c-clicker    { background-color: #FF86B8; }
+.c-card       { background-color: #EFE6D2; }
+.c-puzzle     { background-color: #5DB6F2; }
+.c-strategy   { background-color: #5ED1C1; }
+.c-simulation { background-color: #B6DC5F; }
+
+.m-arcade::before { background-image: linear-gradient(rgba(21,19,15,.14) 2px, transparent 2px), linear-gradient(90deg, rgba(21,19,15,.14) 2px, transparent 2px); background-size: 14px 14px; }
+.m-tycoon::before { background: repeating-linear-gradient(135deg, rgba(21,19,15,.13) 0 8px, transparent 8px 22px); }
+.m-clicker::before { background: repeating-radial-gradient(circle at 78% 26%, rgba(21,19,15,.15) 0 5px, transparent 5px 16px); }
+.m-card::before { background: repeating-linear-gradient(45deg, rgba(21,19,15,.10) 0 1.5px, transparent 1.5px 18px), repeating-linear-gradient(-45deg, rgba(21,19,15,.10) 0 1.5px, transparent 1.5px 18px); }
+.m-puzzle::before { background: conic-gradient(rgba(21,19,15,.11) 25%, transparent 0 50%, rgba(21,19,15,.11) 0 75%, transparent 0) 0 0 / 36px 36px; }
+.m-strategy::before { background: linear-gradient(135deg, rgba(21,19,15,.13) 25%, transparent 25%) -12px 0 / 24px 24px, linear-gradient(225deg, rgba(21,19,15,.13) 25%, transparent 25%) -12px 0 / 24px 24px, linear-gradient(315deg, rgba(21,19,15,.13) 25%, transparent 25%) 0 0 / 24px 24px, linear-gradient(45deg, rgba(21,19,15,.13) 25%, transparent 25%) 0 0 / 24px 24px; }
+.m-simulation::before { background: repeating-radial-gradient(ellipse at 12% 135%, transparent 0 14px, rgba(21,19,15,.15) 14px 16px); }
+
+/* Chữ trên bìa */
+.cover-initial { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; line-height: 1; letter-spacing: -0.04em; opacity: .9; }
+.cover-title { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; line-height: .95; letter-spacing: -0.025em; }
+.cover-label { font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+
+/* Poster vẽ sẵn (js/posters.js): hình SVG phủ kín ô bìa, cắt giữa khi tỉ lệ khác 360x320 */
+.cover.has-art::before { display: none; }
+.has-art > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; }
+.has-art > :where(:not(svg)) { position: relative; z-index: 1; }
+.has-art .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; font-weight: 700; }

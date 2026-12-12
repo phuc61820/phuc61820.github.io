@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Trom Trung</title>
+<script src="../js/theme.js"></script>
+<script src="../js/analytics.js"></script>
+<script src="../js/admin.js?v=1"></script>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { height:100%; background:#0b0d16; color:#e8eaf2;
+    font-family:'Segoe UI',system-ui,-apple-system,sans-serif; overflow:hidden; }
+  #wrap { position:fixed; inset:0; display:flex; flex-direction:column; }
+  header { display:flex; align-items:center; gap:9px; padding:8px 12px;
+    background:linear-gradient(135deg,#141830,#2a2145); border-bottom:2px solid #4a3d7a; }
+  header h1 { font-size:15px; font-weight:800; white-space:nowrap;
+    background:linear-gradient(90deg,#ffd54a,#7fdfff); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .stat { display:flex; flex-direction:column; line-height:1.1; min-width:38px; }
+  .stat b { font-size:15px; } .stat span { font-size:9px; opacity:.6; }
+  .stat.coin b{color:#ffd54a;} .stat.inc b{color:#8bef7a;} .stat.pet b{color:#c8a4ff;} .stat.map b{color:#7fdfff;}
+  .spacer { flex:1; }
+  #themeToggle { background:#2a2748; border:1px solid #4a3d7a; color:#e8eaf2;
+    padding:0 12px; height:34px; border-radius:9px; font-size:13px; font-weight:700; cursor:pointer; }
+  #board { flex:1; position:relative; overflow:hidden; background:#0b0d16; }
+  canvas { display:block; width:100%; height:100%; touch-action:none; }
+  #shop { display:flex; gap:8px; padding:8px 10px; overflow-x:auto;
+    background:linear-gradient(180deg,#141830,#0b0d16); border-top:2px solid #4a3d7a; }
+  .card { flex:0 0 auto; width:100px; border-radius:12px; padding:8px 6px;
+    background:#1c2038; border:2px solid #33305a; cursor:pointer; text-align:center; user-select:none;
+    transition:transform .08s; }
+  .card:active { transform:scale(.94); }
+  .card.poor { opacity:.45; }
+  .card .nm { font-size:12px; font-weight:700; }
+  .card .lv { font-size:10px; opacity:.7; margin-top:1px; }
+  .card .pr { font-size:11px; color:#ffd54a; margin-top:3px; }
+  #overlay { position:absolute; inset:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:12px; background:rgba(8,9,18,.9);
+    z-index:5; text-align:center; padding:26px; }
+  #overlay h2 { font-size:24px; color:#ffd54a; }
+  #overlay p { opacity:.85; max-width:380px; line-height:1.5; font-size:13.5px; }
+  #overlay b { color:#7fdfff; }
+  #overlay button { margin-top:8px; padding:12px 32px; font-size:16px; font-weight:800;
+    border:none; border-radius:12px; cursor:pointer; color:#1a1030;
+    background:linear-gradient(135deg,#ffd54a,#ff9f6b); }
+  body.light-mode { background:#eef1fb; color:#1a1d2e; }
+  body.light-mode #wrap { background:#eef1fb; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <header>
+    <h1>Trom Trung</h1>
+    <div class="spacer"></div>
+    <div class="stat coin"><b id="uiCoin">0</b><span>Vang</span></div>
+    <div class="stat inc"><b id="uiInc">0</b><span>Vang/giay</span></div>
+    <div class="stat pet"><b id="uiPet">0</b><span>Thu</span></div>
+    <div class="stat map"><b id="uiMap">0/120</b><span>Map</span></div>
+    <button id="themeToggle" onclick="toggleMode()">Nen</button>
+  </header>
+  <div id="board">
+    <canvas id="cv"></canvas>
+    <div id="overlay">
+      <h2>Trom Trung</h2>
+      <p>Di doc con duong dai <b>120 map</b>. Moi khu co o trung do <b>thu bao ve</b> canh giu (vung do la tam nhin cua no). Dung vao o trung de <b>trom</b> &mdash; trom xong trung se <b>ap va no thanh thu</b> di theo ban, moi con thu <b>sinh vang lien tuc</b>.
+      <br><br>Cang di xa, trung cang xin, thu cang nhieu vang &mdash; nhung thu bao ve cang du. Bi phat hien (thanh do day) se bi tom, mat trung dang ap.
+      <br><br>Di chuyen: <b>WASD / phim mui ten</b> hoac cham &amp; keo (joystick). Nang cap khong gioi han o thanh duoi.</p>
+      <button onclick="startGame()">Bat dau</button>
+    </div>
+  </div>
+  <div id="shop"></div>
+</div>
+<script>
+"use strict";
+// ============================================================================
+//  AM THANH
+// ============================================================================
+const Audio2 = (()=>{ let ctx, muted=false;
+  const ac=()=>ctx||(ctx=new (window.AudioContext||window.webkitAudioContext)());
+  function tone(f,d,type='square',vol=.12,f2){ if(muted)return; try{ const c=ac();
+    const o=c.createOscillator(), g=c.createGain(); o.type=type;
+    o.frequency.setValueAtTime(f,c.currentTime);
+    if(f2)o.frequency.exponentialRampToValueAtTime(f2,c.currentTime+d);
+    g.gain.setValueAtTime(vol,c.currentTime); g.gain.exponentialRampToValueAtTime(.001,c.currentTime+d);
+    o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime+d);}catch(e){} }
+  return { steal(){tone(300,.08,'sine',.1,700);}, hatch(){tone(500,.14,'triangle',.14,1100);},
+    buy(){tone(880,.06,'sine',.08,1300);}, caught(){tone(160,.4,'sawtooth',.2,70);},
+    full(){tone(200,.12,'square',.12,120);} };
+})();
+
+// ============================================================================
+//  THE GIOI - duong dai 120 map
+// ============================================================================
+const LW=960, LH=560;          // khung nhin logic
+const ZONES=120, ZONE_W=520, HOME_X=150;
+const WORLD_W = HOME_X + (ZONES+1)*ZONE_W;
+const ROAD_TOP=120, ROAD_BOT=LH-40;
+
+const TIERS = {
+  common: { name:'Thuong', color:'#e6ecf5', value:6 },
+  rare:   { name:'Hiem',   color:'#7fdfff', value:16 },
+  epic:   { name:'Sieu',   color:'#c8a4ff', value:45 },
+  legend: { name:'Huyen',  color:'#ffd54a', value:120 },
+  mythic: { name:'Than',   color:'#ff8fd0', value:320 },
+};
+function zoneTier(z){ return z<=12?'common': z<=35?'rare': z<=70?'epic': z<=105?'legend':'mythic'; }
+function eggValue(z){ return Math.round(TIERS[zoneTier(z)].value * (1 + z*0.06)); }
+
+let cv, ctx, dpr, scale, offX, offY;
+let S, keys={}, joy={active:false,dx:0,dy:0,cx:0,cy:0}, last, running=false, flashT=0, shopFlash=0;
+let camX=0;
+
+function makeZone(z){
+  const bx = HOME_X + z*ZONE_W;
+  const by = (z%2===0)? ROAD_TOP+70 : ROAD_BOT-70;
+  const tier = zoneTier(z);
+  const eggs=[]; const n = tier==='common'?2:3;
+  for(let i=0;i<n;i++){
+    eggs.push({ tier, val:eggValue(z), x:bx+(i-(n-1)/2)*34, y:by+40, avail:true, respawn:0 });
+  }
+  // thu bao ve: cang xa cang du
+  const guard = { ang:Math.random()*6,
+    speed: 0.8 + z*0.02, range: 120 + Math.min(150,z*2), cone: 0.55 + Math.min(0.5,z*0.006),
+    color:`hsl(${(z*23)%360},60%,55%)`, x:bx, y:by };
+  return { z, x:bx, y:by, r:44, eggs, guard };
+}
+
+function reset(){
+  S = {
+    coin:100, pets:[], incub:[],
+    player:{ x:HOME_X, y:(ROAD_TOP+ROAD_BOT)/2, r:14, stun:0, alert:0, stealT:0, stealTarget:null, dir:1 },
+    zones: [], up:{ speed:0, steal:0, hatch:0, stealth:0 }, time:0, maxZone:0,
+  };
+  for(let z=1; z<=ZONES; z++) S.zones.push(makeZone(z));
+}
+
+// ============================================================================
+//  NANG CAP (KHONG GIOI HAN)
+// ============================================================================
+const UPCFG = {
+  speed:  { name:'Toc do',    base:120, mul:1.55 },
+  steal:  { name:'Trom nhanh',base:100, mul:1.55 },
+  hatch:  { name:'Ap nhanh',  base:140, mul:1.55 },
+  stealth:{ name:'Tang hinh', base:160, mul:1.6  },
+};
+function upCost(k){ const c=UPCFG[k]; return Math.round(c.base*Math.pow(c.mul,S.up[k])); }
+// Admin (mat khau chung, nut chia khoa): chay x2, trom va ap gan nhu tuc thi, tang hinh hoan toan, vang x10
+const isAdmin = () => window.GameAdmin && GameAdmin.isOn();
+function playerSpeed(){ return (175 + S.up.speed*26) * (isAdmin()?2:1); }        // tang mai
+function stealTime(){ return isAdmin() ? 0.1 : Math.max(0.35, 1.6 - S.up.steal*0.12); }
+function hatchTime(){ return isAdmin() ? 0.3 : Math.max(0.7, 4.5 - S.up.hatch*0.4); }
+function detectMul(){ return isAdmin() ? 0 : Math.max(0.15, 1 - S.up.stealth*0.1); }
+function incomeMul(){ return isAdmin() ? 10 : 1; }
+GameAdmin.setInfo('Chạy nhanh gấp đôi, trộm và ấp trứng gần như tức thì, thú bảo vệ không bao giờ phát hiện, vàng mỗi giây x10. Nút dưới đây cộng thêm vàng.');
+GameAdmin.setActions([{ label:'+10.000 vàng', run:()=>{ S.coin+=10000; } }]);
+function buyUp(k){ const cost=upCost(k);
+  if(S.coin<cost){ Audio2.full(); shopFlash=0.3; return; }
+  S.coin-=cost; S.up[k]++; Audio2.buy(); syncShop();
+}
+
+// ============================================================================
+//  CAP NHAT
+// ============================================================================
+function income(){ let s=0; for(const p of S.pets) s+=p.val; return s; }
+function curZone(){ return Math.max(0, Math.min(ZONES, Math.round((S.player.x-HOME_X)/ZONE_W))); }
+
+function step(dt){
+  S.time+=dt;
+  S.coin += income()*incomeMul()*dt;
+  const p=S.player;
+
+  // input
+  let ix=0, iy=0;
+  if(keys['arrowleft']||keys['a']) ix-=1;
+  if(keys['arrowright']||keys['d']) ix+=1;
+  if(keys['arrowup']||keys['w']) iy-=1;
+  if(keys['arrowdown']||keys['s']) iy+=1;
+  if(joy.active){ ix+=joy.dx; iy+=joy.dy; }
+  const mag=Math.hypot(ix,iy); if(mag>1){ ix/=mag; iy/=mag; }
+  if(Math.abs(ix)>0.05) p.dir = ix>0?1:-1;
+
+  if(p.stun>0){ p.stun-=dt; }
+  else {
+    const sp=playerSpeed();
+    p.x+=ix*sp*dt; p.y+=iy*sp*dt;
+    p.x=Math.max(20,Math.min(WORLD_W-20,p.x)); p.y=Math.max(ROAD_TOP+10,Math.min(ROAD_BOT-10,p.y));
+  }
+
+  // camera
+  camX = Math.max(0, Math.min(WORLD_W-LW, p.x-LW/2));
+
+  // TROM: dung tren o trung con trong
+  if(p.stun<=0){
+    let near=null, base=null;
+    for(const zn of S.zones){ if(Math.abs(zn.x-p.x)>LW) continue;
+      for(const e of zn.eggs){ if(e.avail && Math.hypot(e.x-p.x,e.y-p.y)<p.r+16){ near=e; base=zn; break; } }
+      if(near)break; }
+    if(near){
+      if(p.stealTarget!==near){ p.stealTarget=near; p.stealT=0; }
+      p.stealT+=dt;
+      if(p.stealT>=stealTime()){
+        near.avail=false; near.respawn=7;
+        S.incub.push({ tier:near.tier, val:near.val, t:0, hatch:hatchTime() });
+        p.stealTarget=null; p.stealT=0; Audio2.steal();
+      }
+    } else { p.stealTarget=null; p.stealT=0; }
+  }
+
+  // AP -> NO thanh thu
+  for(const e of S.incub){ e.t+=dt; if(e.t>=e.hatch){
+    S.pets.push({ tier:e.tier, val:e.val, x:p.x, y:p.y, done:true }); e.dead=true; Audio2.hatch();
+    if(curZone()>S.maxZone) S.maxZone=curZone();
+  } }
+  S.incub=S.incub.filter(e=>!e.dead);
+
+  // hoi sinh trung
+  for(const zn of S.zones){ if(Math.abs(zn.x-p.x)>LW*1.5) continue;
+    for(const e of zn.eggs){ if(!e.avail){ e.respawn-=dt; if(e.respawn<=0)e.avail=true; } } }
+
+  // thu di theo (doan tau)
+  let tx=p.x-p.dir*24, ty=p.y+14;
+  for(const pet of S.pets){
+    const dx=tx-pet.x, dy=ty-pet.y, d=Math.hypot(dx,dy);
+    if(d>18){ const s=Math.min(d, playerSpeed()*1.3*dt); pet.x+=dx/d*s; pet.y+=dy/d*s; }
+    tx=pet.x-p.dir*20; ty=pet.y+ (pet===S.pets[0]?10:0);
+  }
+
+  // THU BAO VE tuan tra + tam nhin
+  let anySeen=false;
+  for(const zn of S.zones){ const g=zn.guard;
+    g.ang+=g.speed*dt; const rr=zn.r+20;
+    g.x=zn.x+Math.cos(g.ang)*rr; g.y=zn.y+40+Math.sin(g.ang)*rr*0.45;
+    g.face=g.ang+Math.PI/2;
+    if(Math.abs(zn.x-p.x)>LW){ g.seen=0; continue; }
+    const s=canSee(g,p); g.seen=s;
+    if(s>0 && p.stun<=0){ anySeen=true;
+      const carrying = S.incub.length>0;
+      p.alert += (carrying?0.9:0.4)*detectMul()*dt / Math.max(0.4,s);
+    }
+  }
+  if(!anySeen || p.stun>0) p.alert=Math.max(0,p.alert-0.7*dt);
+  if(p.alert>=1 && p.stun<=0) getCaught();
+}
+
+function canSee(g,p){
+  const dx=p.x-g.x, dy=p.y-g.y, dist=Math.hypot(dx,dy);
+  if(dist>g.range) return 0;
+  let a=Math.atan2(dy,dx)-g.face; while(a>Math.PI)a-=6.2832; while(a<-Math.PI)a+=6.2832;
+  if(Math.abs(a)>g.cone) return 0;
+  return Math.max(0.4, 1-dist/g.range)*(1-Math.abs(a)/g.cone*0.5);
+}
+function getCaught(){
+  const p=S.player; p.alert=0; p.stun=1.3;
+  if(S.incub.length>0){ S.incub.pop(); }        // mat 1 trung dang ap
+  p.x-=p.dir*80; p.x=Math.max(20,Math.min(WORLD_W-20,p.x));
+  Audio2.caught(); flashT=0.4;
+}
+
+// ============================================================================
+//  VE
+// ============================================================================
+function drawEgg(x,y,color,s=1){ ctx.save(); ctx.translate(x,y); ctx.scale(s,s);
+  ctx.fillStyle=color; ctx.beginPath(); ctx.ellipse(0,0,8,11,0,0,7); ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.45)'; ctx.beginPath(); ctx.ellipse(-2.5,-3.5,2.5,3.5,0,0,7); ctx.fill();
+  ctx.restore(); }
+function drawCreature(x,y,color,sz,horn,face){ ctx.save(); ctx.translate(x,y);
+  ctx.fillStyle=color; ctx.beginPath(); ctx.ellipse(0,0,sz,sz*0.8,0,0,7); ctx.fill();       // than
+  ctx.beginPath(); ctx.ellipse(sz*0.7,-sz*0.5,sz*0.45,sz*0.4,0,0,7); ctx.fill();             // dau
+  ctx.fillStyle='#fff'; circle(sz*0.9,-sz*0.55,sz*0.16);
+  ctx.fillStyle='#101728'; circle(sz*0.95,-sz*0.55,sz*0.08);
+  if(horn){ ctx.fillStyle='#e8e2d0'; ctx.beginPath(); ctx.moveTo(sz*0.55,-sz*0.85);
+    ctx.lineTo(sz*0.75,-sz*1.25); ctx.lineTo(sz*0.9,-sz*0.8); ctx.fill(); }
+  else { ctx.fillStyle=color; ctx.beginPath(); ctx.moveTo(sz*0.4,-sz*0.8); ctx.lineTo(sz*0.55,-sz*1.15);
+    ctx.lineTo(sz*0.75,-sz*0.7); ctx.fill(); }                                               // tai
+  ctx.strokeStyle=color; ctx.lineWidth=sz*0.28; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(-sz*0.8,0); ctx.lineTo(-sz*1.25,-sz*0.3); ctx.stroke();        // duoi
+  ctx.restore(); }
+function person(x,y,body,head,band){ ctx.save(); ctx.translate(x,y);
+  ctx.fillStyle=body; roundRect(-9,-4,18,18,5); ctx.fill();
+  ctx.fillStyle=head||'#fbe3c8'; circle(0,-10,7);
+  if(band){ ctx.fillStyle=band; ctx.fillRect(-7,-12,14,4); } ctx.restore(); }
+
+function draw(){
+  const light=document.body.classList.contains('light-mode');
+  ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,cv.width,cv.height);
+  ctx.setTransform(scale*dpr,0,0,scale*dpr,offX*dpr,offY*dpr);
+  // troi
+  ctx.fillStyle=light?'#cdd6ee':'#0f1428'; ctx.fillRect(0,0,LW,LH);
+  ctx.save(); ctx.translate(-camX,0);
+  // duong
+  ctx.fillStyle=light?'#c2b79a':'#2a2a38'; ctx.fillRect(camX,ROAD_TOP,LW,ROAD_BOT-ROAD_TOP);
+  ctx.strokeStyle=light?'rgba(255,255,255,.5)':'rgba(255,220,120,.35)'; ctx.lineWidth=3; ctx.setLineDash([26,26]);
+  ctx.beginPath(); ctx.moveTo(camX,(ROAD_TOP+ROAD_BOT)/2); ctx.lineTo(camX+LW,(ROAD_TOP+ROAD_BOT)/2); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // nha (trai)
+  ctx.fillStyle=light?'#b9e6c4':'#1c3a2a'; roundRect(HOME_X-56,ROAD_TOP+20,112,ROAD_BOT-ROAD_TOP-40,14); ctx.fill();
+  ctx.strokeStyle='#3fae5a'; ctx.lineWidth=2; ctx.stroke();
+
+  // cac khu trong tam nhin
+  for(const zn of S.zones){ if(zn.x < camX-120 || zn.x > camX+LW+120) continue;
+    ctx.fillStyle='rgba(255,120,120,.07)'; circle(zn.x,zn.y+20,zn.r+40);
+    ctx.fillStyle=light?'#c3c9e6':'#232a48'; roundRect(zn.x-zn.r,zn.y-zn.r+4,zn.r*2,zn.r*2,12); ctx.fill();
+    ctx.strokeStyle='#5a5f9a'; ctx.lineWidth=2; ctx.stroke();
+    // so map
+    ctx.fillStyle='rgba(255,255,255,.4)'; ctx.font='bold 13px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('Map '+zn.z, zn.x, zn.y-zn.r-6);
+    for(const e of zn.eggs){ if(e.avail) drawEgg(e.x,e.y,TIERS[e.tier].color);
+      else { ctx.fillStyle='rgba(120,130,160,.22)'; circle(e.x,e.y,7); } }
+    // thu bao ve + tam nhin
+    const g=zn.guard;
+    ctx.save(); ctx.fillStyle=g.seen>0?'rgba(255,60,60,.22)':'rgba(255,170,80,.12)';
+    ctx.beginPath(); ctx.moveTo(g.x,g.y); ctx.arc(g.x,g.y,g.range,g.face-g.cone,g.face+g.cone); ctx.closePath(); ctx.fill(); ctx.restore();
+    drawCreature(g.x,g.y,g.color,14,true);
+  }
+
+  // thu cua nguoi choi
+  for(const pet of S.pets){ if(pet.x<camX-40||pet.x>camX+LW+40) continue;
+    drawCreature(pet.x,pet.y,TIERS[pet.tier].color,10,false); }
+
+  // nguoi choi
+  const p=S.player;
+  if(p.stun>0) ctx.globalAlpha=0.5+0.5*Math.sin(S.time*30);
+  person(p.x,p.y,'#3fae55','#edd1b6','#1c3020'); ctx.globalAlpha=1;
+  // trung dang ap tren dau
+  S.incub.forEach((e,i)=>{ drawEgg(p.x-10+i*10, p.y-26, TIERS[e.tier].color, 0.8);
+    bar(p.x-10+i*10-7, p.y-38, 14, e.t/e.hatch, '#ffd54a'); });
+  if(p.stealTarget&&p.stealT>0) bar(p.x-16,p.y-30,32,p.stealT/stealTime(),'#7fdfff');
+  if(p.alert>0.02) bar(p.x-16,p.y+18,32,p.alert,'#ff5b5b');
+  ctx.restore();
+
+  // joystick (khung nhin)
+  if(joy.active){ ctx.strokeStyle='rgba(255,255,255,.3)'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.arc(joy.cx,joy.cy,42,0,7); ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,.35)'; circle(joy.cx+joy.dx*36,joy.cy+joy.dy*36,18); }
+}
+function circle(x,y,r){ ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill(); }
+function roundRect(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+function bar(x,y,w,pct,col){ pct=Math.max(0,Math.min(1,pct));
+  ctx.fillStyle='rgba(0,0,0,.5)'; ctx.fillRect(x,y,w,5); ctx.fillStyle=col; ctx.fillRect(x,y,w*pct,5); }
+
+// ============================================================================
+//  UI
+// ============================================================================
+function buildShop(){ const el=document.getElementById('shop'); el.innerHTML='';
+  for(const k of Object.keys(UPCFG)){ const d=document.createElement('div'); d.className='card'; d.dataset.k=k;
+    el.appendChild(d); d.onclick=()=>buyUp(k); }
+  syncShop();
+}
+function syncShop(){ document.querySelectorAll('.card').forEach(d=>{ const k=d.dataset.k, c=UPCFG[k], cost=upCost(k);
+  d.innerHTML=`<div class="nm">${c.name}</div><div class="lv">Cap ${S.up[k]}</div><div class="pr">${cost} vang</div>`;
+  d.classList.toggle('poor', S.coin<cost); });
+}
+function syncHud(){
+  document.getElementById('uiCoin').textContent=Math.floor(S.coin);
+  document.getElementById('uiInc').textContent=income()*incomeMul();
+  document.getElementById('uiPet').textContent=S.pets.length;
+  document.getElementById('uiMap').textContent=curZone()+'/'+ZONES;
+}
+
+// ============================================================================
+//  INPUT
+// ============================================================================
+function toLogic(cx,cy){ const r=cv.getBoundingClientRect();
+  return { x:(cx-r.left)/scale - offX, y:(cy-r.top)/scale - offY }; }
+window.addEventListener('keydown',e=>{ keys[e.key.toLowerCase()]=true; });
+window.addEventListener('keyup',e=>{ keys[e.key.toLowerCase()]=false; });
+function jStart(e){ if(!running)return; const t=e.touches?e.touches[0]:e; const l=toLogic(t.clientX,t.clientY);
+  joy.active=true; joy.cx=l.x; joy.cy=l.y; joy.dx=0; joy.dy=0; if(e.cancelable)e.preventDefault(); }
+function jMove(e){ if(!joy.active)return; const t=e.touches?e.touches[0]:e; const l=toLogic(t.clientX,t.clientY);
+  let dx=l.x-joy.cx, dy=l.y-joy.cy; const m=Math.hypot(dx,dy)||1, k=Math.min(m,42)/42; joy.dx=dx/m*k; joy.dy=dy/m*k;
+  if(e.cancelable)e.preventDefault(); }
+function jEnd(){ joy.active=false; joy.dx=0; joy.dy=0; }
+
+// ============================================================================
+//  KHOI TAO
+// ============================================================================
+cv=document.getElementById('cv'); ctx=cv.getContext('2d');
+function resize(){ dpr=Math.min(window.devicePixelRatio||1,2);
+  const b=document.getElementById('board').getBoundingClientRect();
+  cv.width=b.width*dpr; cv.height=b.height*dpr; cv.style.width=b.width+'px'; cv.style.height=b.height+'px';
+  scale=Math.min(b.width/LW, b.height/LH); offX=(b.width/scale-LW)/2; offY=(b.height/scale-LH)/2;
+}
+window.addEventListener('resize',resize);
+cv.addEventListener('mousedown',jStart); window.addEventListener('mousemove',jMove); window.addEventListener('mouseup',jEnd);
+cv.addEventListener('touchstart',jStart,{passive:false}); cv.addEventListener('touchmove',jMove,{passive:false});
+cv.addEventListener('touchend',jEnd); cv.addEventListener('touchcancel',jEnd);
+
+reset(); resize(); buildShop();
+function startGame(){ document.getElementById('overlay').style.display='none'; running=true; last=performance.now(); }
+
+last=performance.now();
+function loop(now){ let dt=(now-last)/1000; last=now; if(dt>0.05)dt=0.05;
+  if(running) step(dt);
+  draw(); syncHud(); syncShop();
+  const shop=document.getElementById('shop');
+  if(shopFlash>0){ shopFlash-=dt; shop.style.filter=`brightness(${1+Math.sin(shopFlash*40)*.3})`; } else shop.style.filter='';
+  if(flashT>0){ flashT-=dt; document.getElementById('board').style.boxShadow=`inset 0 0 120px rgba(255,40,40,${flashT})`; }
+  else document.getElementById('board').style.boxShadow='';
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

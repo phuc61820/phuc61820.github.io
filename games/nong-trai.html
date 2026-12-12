@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nông Trại 12 Khu — Game Hub</title>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    :root {
+      --bg: #101a12; --panel: #172219; --panel2: #1e2c21; --line: rgba(255,255,255,.08); --line2: rgba(255,255,255,.16);
+      --text: #eef3ea; --muted: #93a596; --accent: #ffcc33; --accent-ink: #2a1d00; --ok: #6ee07a; --bad: #ff6b6b;
+      --soil: #6b4a2e; --soil2: #5a3d25; --grass: #3f7a3a; --grass2: #356a31; --water: #2f6f8f;
+    }
+    body.light-mode {
+      --bg: #f2eee2; --panel: #ffffff; --panel2: #f7f3e8; --line: rgba(0,0,0,.08); --line2: rgba(0,0,0,.16);
+      --text: #1f2a1e; --muted: #66705f; --accent: #e8a800; --accent-ink: #2a1d00;
+      --soil: #a57447; --soil2: #93653b; --grass: #7cbf5e; --grass2: #6cae50; --water: #5fb4d9;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: var(--bg); color: var(--text); min-height: 100vh; -webkit-font-smoothing: antialiased;
+    }
+    button { font: inherit; color: inherit; }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 16px 14px 40px; }
+    .top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-right: 52px; }
+    .brand { margin-right: auto; }
+    .brand h1 { font-size: 22px; letter-spacing: -.01em; }
+    .brand small { display: block; color: var(--muted); font-size: 12.5px; }
+    .back { color: var(--muted); text-decoration: none; font-size: 13px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; }
+    .back:hover { color: var(--text); border-color: var(--line2); }
+    .coins { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line2); border-radius: 999px; padding: 6px 14px 6px 8px; font-weight: 800; font-size: 20px; font-variant-numeric: tabular-nums; }
+    .coin { width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff2a8, #f5b800 55%, #b07800); box-shadow: inset 0 0 0 2px rgba(0,0,0,.15); flex: none; }
+    .coin.sm { width: 14px; height: 14px; display: inline-block; vertical-align: -2px; }
+    .btn { border: 1px solid var(--line2); background: var(--panel); padding: 9px 14px; border-radius: 12px; cursor: pointer; font-weight: 700; font-size: 14px; }
+    .btn:hover:not(:disabled) { border-color: var(--muted); }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+    .btn.small { padding: 6px 10px; font-size: 13px; border-radius: 10px; }
+    .btn.danger { color: var(--bad); }
+
+    .bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 14px 0 10px; }
+    .zone-title { font-size: 18px; font-weight: 800; margin-right: auto; }
+    .zone-title span { color: var(--muted); font-weight: 600; font-size: 14px; margin-left: 6px; }
+    .toggle { display: flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--muted); cursor: pointer; user-select: none; }
+    .toggle input { width: 16px; height: 16px; accent-color: var(--accent); }
+
+    .main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+    @media (max-width: 880px) { .main { grid-template-columns: 1fr; } }
+
+    .field { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 10px; }
+    @media (max-width: 520px) { .field { grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 6px; } }
+    .tile { position: relative; aspect-ratio: 1; border-radius: 12px; cursor: pointer; border: 2px solid transparent; overflow: hidden; transition: transform .08s; padding: 0; }
+    .tile:active { transform: scale(.96); }
+    .tile.empty { background: repeating-linear-gradient(0deg, var(--soil) 0 10px, var(--soil2) 10px 12px); opacity: .55; }
+    .tile.empty:hover { opacity: .85; }
+    .tile.empty .plus { position: absolute; inset: 0; display: grid; place-items: center; font-size: 28px; font-weight: 300; color: rgba(255,255,255,.7); }
+    .tile.soil { background: repeating-linear-gradient(0deg, var(--soil) 0 10px, var(--soil2) 10px 12px); }
+    .tile.grass { background: radial-gradient(circle at 30% 30%, var(--grass), var(--grass2)); }
+    .tile.water { background: radial-gradient(circle at 40% 30%, #7cc7e8, var(--water)); }
+    .tile.sel { border-color: var(--accent); }
+    .tile.ready { animation: pulse 1.2s ease-in-out infinite; }
+    @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(255,204,51,.0); } 50% { box-shadow: 0 0 0 4px rgba(255,204,51,.55); } }
+    .tile svg { width: 100%; height: 100%; display: block; }
+    .tile .prog { position: absolute; left: 8%; right: 8%; bottom: 6%; height: 5px; border-radius: 3px; background: rgba(0,0,0,.35); overflow: hidden; }
+    .tile .prog i { display: block; height: 100%; background: var(--ok); }
+    .tile .badge { position: absolute; top: 5%; right: 5%; background: var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 800; padding: 2px 6px; border-radius: 999px; animation: bob 1s ease-in-out infinite; white-space: nowrap; }
+    @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+    .tile .cnt { position: absolute; left: 6%; top: 5%; background: rgba(0,0,0,.55); color: #fff; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 999px; }
+    .floater { position: absolute; left: 50%; top: 40%; transform: translateX(-50%); font-weight: 900; font-size: 15px; color: #fff6c2; text-shadow: 0 1px 3px rgba(0,0,0,.8); pointer-events: none; animation: rise .9s ease-out forwards; white-space: nowrap; }
+    @keyframes rise { from { opacity: 1; transform: translate(-50%, 0); } to { opacity: 0; transform: translate(-50%, -40px); } }
+
+    .side { display: flex; flex-direction: column; gap: 12px; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px; }
+    .card h3 { font-size: 15px; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+    .card h3 small { color: var(--muted); font-weight: 500; font-size: 12.5px; margin-left: auto; }
+    .shop { display: flex; flex-direction: column; gap: 6px; }
+    .row { display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center; padding: 6px; border-radius: 12px; background: var(--panel2); }
+    .row .ic { width: 44px; height: 44px; border-radius: 10px; overflow: hidden; }
+    .row .ic svg { width: 100%; height: 100%; display: block; }
+    .row b { font-size: 14px; display: block; }
+    .row .meta { font-size: 12px; color: var(--muted); line-height: 1.35; }
+    .row .price { font-weight: 800; font-size: 13px; font-variant-numeric: tabular-nums; }
+    .row .price.no { color: var(--bad); }
+
+    .detail { display: grid; grid-template-columns: 90px 1fr; gap: 12px; align-items: start; }
+    .detail .ic { width: 90px; height: 90px; border-radius: 14px; overflow: hidden; }
+    .detail .ic svg { width: 100%; height: 100%; display: block; }
+    .detail p { font-size: 13.5px; color: var(--muted); margin: 3px 0; }
+    .detail p b { color: var(--text); }
+    .detail .acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+
+    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: grid; place-items: center; z-index: 50; padding: 14px; }
+    .modal { background: var(--panel); border: 1px solid var(--line2); border-radius: 18px; padding: 16px; width: min(720px, 100%); max-height: 88vh; overflow-y: auto; }
+    .modal h2 { font-size: 19px; margin-bottom: 12px; display: flex; align-items: center; }
+    .modal h2 .btn { margin-left: auto; }
+    .zones { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+    .zcard { text-align: left; border: 2px solid var(--line); background: var(--panel2); border-radius: 14px; padding: 12px; cursor: pointer; }
+    .zcard:hover { border-color: var(--line2); }
+    .zcard.cur { border-color: var(--accent); }
+    .zcard b { font-size: 16px; display: block; }
+    .zcard .s { color: var(--muted); font-size: 13px; display: block; margin-top: 2px; }
+    .zcard .r { font-size: 12.5px; margin-top: 8px; display: block; }
+    .zcard .ready { color: var(--ok); font-weight: 700; }
+    .kho-row { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 8px 4px; border-bottom: 1px solid var(--line); font-size: 14px; }
+    .kho-row .q { color: var(--muted); font-variant-numeric: tabular-nums; }
+    .empty-note { color: var(--muted); font-size: 14px; padding: 10px 0; }
+    .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #222b22; color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 14px; font-weight: 600; z-index: 60; box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+    details.help { margin-top: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; font-size: 14px; }
+    details.help summary { cursor: pointer; font-weight: 700; }
+    details.help ul { margin: 8px 0 0 18px; color: var(--muted); line-height: 1.6; }
+    .turbo-on { color: var(--accent); font-weight: 700; display: flex; gap: 8px; align-items: center; }
+    .foot { margin-top: 18px; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; color: var(--muted); font-size: 12.5px; align-items: center; }
+  </style>
+  <script src="../js/theme.js"></script>
+  <script src="../js/analytics.js"></script>
+  <script src="../js/admin.js?v=1"></script>
+</head>
+<body>
+  <button id="themeToggle" onclick="toggleMode()"></button>
+  <div id="root"></div>
+
+  <script type="text/babel">
+const { useState, useEffect, useRef } = React;
+
+const SAVE_KEY = 'gamehub_save_nong-trai';
+const SLOTS = 20;          // số ô mỗi khu
+const EGG_T = 10;          // con vật đẻ trứng: 10 giây một quả
+const HONEY_T = 30;        // ong: 30 giây thu mật
+const BEE_PRICE = 2000;
+const HIVE_MAX = 20;       // tối đa 20 con ong một tổ
+const HORSE_GROW = 30;     // ngựa lớn sau 30 giây thì bán được
+const HORSE_SELL = 1.2;    // ngựa bán giá gấp 1.2 lần
+// Admin (mật khẩu chung, nút chìa khóa góc phải): cây mọc nhanh hơn 2500 lần, thu nhập x120
+const TURBO_SPEED = 2500, TURBO_MUL = 120;
+let TURBO = GameAdmin.isOn();  // đặt lại theo GameAdmin mỗi lần vẽ
+GameAdmin.place({ bottom: '14px', left: '14px' });
+GameAdmin.setInfo(`Cây và con vật nhanh hơn ${TURBO_SPEED} lần, thu nhập x${TURBO_MUL}.`);
+function dur(it) { return it.t * 1000 / (TURBO ? TURBO_SPEED : 1); }
+function mul() { return TURBO ? TURBO_MUL : 1; }
+function tsec(it) { const x = dur(it) / 1000; return x >= 1 ? String(Math.round(x * 10) / 10) : String(Math.round(x * 100) / 100); }
+
+const G = '#4caf50', DG = '#2e7d32';
+
+// kind: crop (trồng, thu 1/10 giá đất), egg (đẻ trứng), milk (sữa), horse (nuôi lớn rồi bán), hive (tổ ong), bee (ong)
+const ZONES = [
+  { name: 'Khu 1', sub: 'Cánh đồng', items: [
+    { id: 'lua-mi', name: 'Lúa mì', price: 10, kind: 'crop', t: 3, look: { s: 'grain', c1: '#f2c84b' } },
+    { id: 'ca-chua', name: 'Cà chua', price: 300, kind: 'crop', t: 6, look: { s: 'bush', c1: '#e53935' } },
+    { id: 'bi-ngo', name: 'Bí ngô', price: 500, kind: 'crop', t: 8, look: { s: 'big', c1: '#f57c00', c2: '#c25e00' } },
+    { id: 'dua-hau', name: 'Dưa hấu', price: 400, kind: 'crop', t: 7, look: { s: 'big', c1: '#2e7d32', c2: '#a5d66f' } },
+    { id: 'ga', name: 'Gà', price: 50, kind: 'egg', prod: 'Trứng gà', look: { s: 'bird', c1: '#fafafa', c2: '#e53935' } },
+    { id: 'vit', name: 'Vịt', price: 60, kind: 'egg', prod: 'Trứng vịt', look: { s: 'bird', c1: '#fff3b0', c2: '#ff9800', flat: 1 } },
+  ]},
+  { name: 'Khu 2', sub: 'Vườn quê', items: [
+    { id: 'ca-tim', name: 'Cà tím', price: 750, kind: 'crop', t: 9, look: { s: 'bush', c1: '#6a1b9a', long: 1 } },
+    { id: 'na', name: 'Na', price: 450, kind: 'crop', t: 9, look: { s: 'tree', c1: '#9ccc65', r: 1.2 } },
+    { id: 'khoai-tay', name: 'Khoai tây', price: 755, kind: 'crop', t: 10, look: { s: 'root', c1: '#c8a165' } },
+    { id: 'hat-de', name: 'Hạt dẻ', price: 600, kind: 'crop', t: 9, look: { s: 'tree', c1: '#7b4a26' } },
+    { id: 'ngua', name: 'Ngựa', price: 150, kind: 'horse', look: { s: 'quad', c1: '#8d5a34', c2: '#3e2415', mane: 1 } },
+    { id: 'bi-do', name: 'Bí đỏ', price: 1500, kind: 'crop', t: 12, look: { s: 'big', c1: '#e65100', c2: '#b33f00' } },
+    { id: 'mang-cut', name: 'Măng cụt', price: 500, kind: 'crop', t: 9, look: { s: 'tree', c1: '#5b1f4a' } },
+    { id: 'nam-rom', name: 'Nấm rơm', price: 460, kind: 'crop', t: 8, look: { s: 'mush', c1: '#8a7a6a' } },
+  ]},
+  { name: 'Khu 3', sub: 'Đồi cây ăn trái', items: [
+    { id: 'ca-phe', name: 'Cà phê', price: 650, kind: 'crop', t: 12, look: { s: 'bush', c1: '#b71c1c', r: .6 } },
+    { id: 'tao', name: 'Cây táo', price: 1000, kind: 'crop', prod: 'Táo', t: 12, look: { s: 'tree', c1: '#e53935' } },
+    { id: 'xoai', name: 'Cây xoài', price: 3000, kind: 'crop', prod: 'Xoài', t: 14, look: { s: 'tree', c1: '#ffc107', oval: 1 } },
+    { id: 'cam', name: 'Cam', price: 6000, kind: 'crop', t: 16, look: { s: 'tree', c1: '#fb8c00' } },
+    { id: 'hoa', name: 'Hoa', price: 12000, kind: 'crop', t: 18, look: { s: 'flower', c1: '#f06292', c2: '#ffeb3b', n: 3 } },
+    { id: 'ngong', name: 'Ngỗng', price: 120, kind: 'egg', prod: 'Trứng ngỗng', look: { s: 'bird', c1: '#eceff1', c2: '#ff9800', neck: .5, flat: 1 } },
+    { id: 'dua-leo', name: 'Dưa leo', price: 5000, kind: 'crop', t: 15, look: { s: 'vine', c1: '#43a047', rx: 4, ry: 12 } },
+  ]},
+  { name: 'Khu 4', sub: 'Trang trại lớn', items: [
+    { id: 'ca-rot', name: 'Cà rốt', price: 800000, kind: 'crop', t: 18, look: { s: 'root', c1: '#ff7a1a', carrot: 1 } },
+    { id: 'sau-rieng', name: 'Sầu riêng', price: 360000, kind: 'crop', t: 18, look: { s: 'tree', c1: '#8bc34a', r: 1.3, spiky: 1 } },
+    { id: 'muop', name: 'Mướp', price: 700000, kind: 'crop', t: 18, look: { s: 'vine', c1: '#7cb342', rx: 4, ry: 15 } },
+    { id: 'dau', name: 'Dâu', price: 500000, kind: 'crop', t: 16, look: { s: 'bush', c1: '#e91e63', r: .75 } },
+    { id: 'bap-cai', name: 'Bắp cải', price: 750000, kind: 'crop', t: 18, look: { s: 'cabbage', c1: '#9ccc65', c2: '#c5e1a5' } },
+    { id: 'buoi', name: 'Bưởi', price: 650000, kind: 'crop', t: 18, look: { s: 'tree', c1: '#d4e157', r: 1.3 } },
+    { id: 'da-dieu', name: 'Đà điểu', price: 500000, kind: 'egg', prod: 'Trứng đà điểu', look: { s: 'bird', c1: '#3b3b3b', c2: '#f2c6a0', neck: 1 } },
+    { id: 'nho', name: 'Nho', price: 570000, kind: 'crop', t: 17, look: { s: 'vine', c1: '#7b1fa2', grape: 1 } },
+    { id: 'quyt', name: 'Quýt', price: 600000, kind: 'crop', t: 17, look: { s: 'tree', c1: '#ff9800', r: .8 } },
+  ]},
+  { name: 'Khu 5', sub: 'Thung lũng', items: [
+    { id: 'ot', name: 'Ớt', price: 1e6, kind: 'crop', t: 20, look: { s: 'bush', c1: '#d50000', long: 1, thin: 1 } },
+    { id: 'den', name: 'Dền', price: 2e6, kind: 'crop', t: 22, look: { s: 'leafy', c1: '#ad1457', c2: '#7cb342' } },
+    { id: 'cuc-mai', name: 'Cúc mai', price: 5e6, kind: 'crop', t: 25, look: { s: 'flower', c1: '#ffd600', c2: '#ff8f00', n: 3, small: 1 } },
+    { id: 'gia-do', name: 'Giá đỗ', price: 3e6, kind: 'crop', t: 22, look: { s: 'sprout', c1: '#fffde7', c2: '#cddc39' } },
+    { id: 'cu-san', name: 'Củ sắn', price: 2.5e6, kind: 'crop', t: 22, look: { s: 'root', c1: '#8d6e63' } },
+    { id: 'nhan-sam', name: 'Nhân sâm', price: 4e6, kind: 'crop', t: 24, look: { s: 'root', c1: '#f3e0b5', carrot: 1 } },
+    { id: 'bo-sua', name: 'Bò sữa', price: 750000, kind: 'milk', prod: 'Sữa bò', look: { s: 'quad', c1: '#fafafa', c2: '#212121', spots: 1 } },
+    { id: 'huong-duong', name: 'Hoa hướng dương', price: 4.5e6, kind: 'crop', t: 24, look: { s: 'flower', c1: '#ffc400', c2: '#5d4037', n: 1, big: 1 } },
+    { id: 'sashimi', name: 'Sashimi', price: 3.5e6, kind: 'crop', prod: 'Cá sashimi', t: 22, look: { s: 'pond', c1: '#ff8a65' } },
+  ]},
+  { name: 'Khu 6', sub: 'Đảo nhiệt đới', items: [
+    { id: 'chanh-day', name: 'Chanh dây', price: 6.5e6, kind: 'crop', t: 25, look: { s: 'vine', c1: '#6a1b9a', rx: 8, ry: 8 } },
+    { id: 'tieu', name: 'Tiêu', price: 150e6, kind: 'crop', t: 35, look: { s: 'vine', c1: '#263238', grape: 1, tiny: 1 } },
+    { id: 'toi', name: 'Tỏi', price: 100e6, kind: 'crop', t: 32, look: { s: 'root', c1: '#f5f5f5' } },
+    { id: 'hanh', name: 'Hành', price: 200e6, kind: 'crop', t: 36, look: { s: 'root', c1: '#ce93d8', tall: 1 } },
+    { id: 'ngo-ri', name: 'Ngò rí', price: 20e6, kind: 'crop', t: 28, look: { s: 'leafy', c1: '#66bb6a', c2: '#43a047', fine: 1 } },
+    { id: 'mang', name: 'Măng', price: 10e6, kind: 'crop', t: 26, look: { s: 'shoot', c1: '#c0a060', c2: '#8d7440' } },
+    { id: 'dua', name: 'Dừa', price: 7e6, kind: 'crop', t: 25, look: { s: 'palm', c1: '#6d4c41' } },
+    { id: 'sung', name: 'Sung', price: 15e6, kind: 'crop', t: 28, look: { s: 'tree', c1: '#c2185b', r: .7 } },
+    { id: 'dua-luoi', name: 'Dưa lưới', price: 7.5e6, kind: 'crop', t: 25, look: { s: 'big', c1: '#dce775', c2: '#9e9d24', net: 1 } },
+    { id: 'to-ong', name: 'Tổ ong', price: 200000, kind: 'hive', look: { s: 'hive', c1: '#ffb300' } },
+    { id: 'ong', name: 'Ong', price: BEE_PRICE, kind: 'bee', look: { s: 'bee' } },
+  ]},
+  { name: 'Khu 7', sub: 'Vùng huyền bí', items: [
+    { id: 'khung-long', name: 'Khủng long', price: 300e6, kind: 'egg', prod: 'Trứng khủng long', look: { s: 'dino', c1: '#558b2f', c2: '#f9a825' } },
+    { id: 'rong', name: 'Rồng', price: 1.5e12, kind: 'egg', prod: 'Trứng rồng', look: { s: 'dino', c1: '#c62828', c2: '#ffb300', wings: 1 } },
+    { id: 'bong-dem', name: 'Cây bóng đêm', price: 1.5e9, kind: 'crop', prod: 'Quả bóng đêm', t: 40, look: { s: 'tree', c1: '#b388ff', leaf: '#311b92', glow: '#7c4dff' } },
+    { id: 'anh-sang', name: 'Rau ánh sáng', price: 2.5e9, kind: 'crop', t: 42, look: { s: 'leafy', c1: '#fff59d', c2: '#e6ee9c', glow: '#ffff8d' } },
+    { id: 'qua-dragon', name: 'Quả dragon', price: 3.6e9, kind: 'crop', t: 44, look: { s: 'vine', c1: '#e91e63', rx: 8, ry: 10, glow: '#ff4081' } },
+    { id: 'hoang-kim', name: 'Rau hoàng kim', price: 20e9, kind: 'crop', t: 50, look: { s: 'leafy', c1: '#ffd54f', c2: '#ffb300', glow: '#ffd740' } },
+    { id: 'hac-am', name: 'Củ hắc ám', price: 100e9, kind: 'crop', t: 60, look: { s: 'root', c1: '#212121', leaf: '#4a148c', glow: '#6a1b9a' } },
+    { id: 'bat-tu', name: 'Củ bất tử', price: 15e9, kind: 'crop', t: 50, look: { s: 'root', c1: '#4dd0e1', glow: '#18ffff' } },
+    { id: 'vu-tru', name: 'Quả vũ trụ', price: 1e9, kind: 'crop', t: 40, look: { s: 'tree', c1: '#82b1ff', leaf: '#1a237e', glow: '#448aff', stars: 1 } },
+    { id: 'truong-sinh', name: 'Quả trường sinh', price: 250e9, kind: 'crop', t: 70, look: { s: 'tree', c1: '#ffd700', leaf: '#00695c', glow: '#ffe57f' } },
+    { id: 'pha-le', name: 'Rau pha lê', price: 500e6, kind: 'crop', t: 38, look: { s: 'leafy', c1: '#b2ebf2', c2: '#80deea', glow: '#84ffff' } },
+  ]},
+  // Khu 8-12: 40 trái sức mạnh, giá 4.5T đến 3Qa xếp theo sức mạnh tăng dần
+  { name: 'Khu 8', sub: 'Bến cảng trái sức mạnh', items: [
+    { id: 'trai-ten-lua', name: 'Trái Tên Lửa', price: 4.5e12, kind: 'crop', t: 75, look: { s: 'power', c1: '#ef5350', c2: '#ffcc80', glow: '#ff8a65' } },
+    { id: 'trai-xoay', name: 'Trái Xoáy', price: 5.3e12, kind: 'crop', t: 77, look: { s: 'power', c1: '#4fc3f7', c2: '#e1f5fe', glow: '#81d4fa' } },
+    { id: 'trai-luoi-kiem', name: 'Trái Lưỡi Kiếm', price: 6.3e12, kind: 'crop', t: 79, look: { s: 'power', c1: '#90a4ae', c2: '#eceff1', glow: '#cfd8dc' } },
+    { id: 'trai-lo-xo', name: 'Trái Lò Xo', price: 7.4e12, kind: 'crop', t: 81, look: { s: 'power', c1: '#aed581', c2: '#f1f8e9', glow: '#c5e1a5' } },
+    { id: 'trai-bom', name: 'Trái Bom', price: 8.8e12, kind: 'crop', t: 83, look: { s: 'power', c1: '#ff7043', c2: '#3e2723', glow: '#ffab91' } },
+    { id: 'trai-khoi', name: 'Trái Khói', price: 10e12, kind: 'crop', t: 85, look: { s: 'power', c1: '#b0bec5', c2: '#eceff1', glow: '#cfd8dc' } },
+    { id: 'trai-gai', name: 'Trái Gai', price: 12e12, kind: 'crop', t: 87, look: { s: 'power', c1: '#8d6e63', c2: '#d7ccc8', glow: '#bcaaa4' } },
+    { id: 'trai-mong-vuot', name: 'Trái Móng Vuốt', price: 14e12, kind: 'crop', t: 89, look: { s: 'power', c1: '#f48fb1', c2: '#fce4ec', glow: '#f8bbd0' } },
+  ]},
+  { name: 'Khu 9', sub: 'Đảo sa mạc', items: [
+    { id: 'trai-lua', name: 'Trái Lửa', price: 17e12, kind: 'crop', t: 91, look: { s: 'power', c1: '#ff5722', c2: '#ffeb3b', glow: '#ff9100' } },
+    { id: 'trai-dai-bang', name: 'Trái Đại Bàng', price: 20e12, kind: 'crop', t: 93, look: { s: 'power', c1: '#a1887f', c2: '#fff8e1', glow: '#ffd180' } },
+    { id: 'trai-bang', name: 'Trái Băng', price: 24e12, kind: 'crop', t: 95, look: { s: 'power', c1: '#80deea', c2: '#ffffff', glow: '#84ffff' } },
+    { id: 'trai-cat', name: 'Trái Cát', price: 28e12, kind: 'crop', t: 97, look: { s: 'power', c1: '#e6c17a', c2: '#fff3e0', glow: '#ffe0b2' } },
+    { id: 'trai-bong-toi', name: 'Trái Bóng Tối', price: 33e12, kind: 'crop', t: 99, look: { s: 'power', c1: '#4a148c', c2: '#b388ff', glow: '#7c4dff' } },
+    { id: 'trai-kim-cuong', name: 'Trái Kim Cương', price: 39e12, kind: 'crop', t: 101, look: { s: 'power', c1: '#b2ebf2', c2: '#ffffff', glow: '#e0f7fa' } },
+    { id: 'trai-anh-sang', name: 'Trái Ánh Sáng', price: 46e12, kind: 'crop', t: 103, look: { s: 'power', c1: '#fff176', c2: '#ffffff', glow: '#ffff8d' } },
+    { id: 'trai-cao-su', name: 'Trái Cao Su', price: 55e12, kind: 'crop', t: 105, look: { s: 'power', c1: '#ba68c8', c2: '#f3e5f5', glow: '#e1bee7' } },
+  ]},
+  { name: 'Khu 10', sub: 'Đảo băng lửa', items: [
+    { id: 'trai-rao-chan', name: 'Trái Rào Chắn', price: 65e12, kind: 'crop', t: 107, look: { s: 'power', c1: '#7986cb', c2: '#e8eaf6', glow: '#8c9eff' } },
+    { id: 'trai-sang-tao', name: 'Trái Sáng Tạo', price: 77e12, kind: 'crop', t: 109, look: { s: 'power', c1: '#ffd54f', c2: '#e3f2fd', glow: '#ffe57f' } },
+    { id: 'trai-dung-nham', name: 'Trái Dung Nham', price: 90e12, kind: 'crop', t: 111, look: { s: 'power', c1: '#d84315', c2: '#ffab00', glow: '#ff6d00' } },
+    { id: 'trai-dong-dat', name: 'Trái Động Đất', price: 110e12, kind: 'crop', t: 113, look: { s: 'power', c1: '#eeeeee', c2: '#5c6bc0', glow: '#c5cae9' } },
+    { id: 'trai-tinh-yeu', name: 'Trái Tình Yêu', price: 130e12, kind: 'crop', t: 115, look: { s: 'power', c1: '#f06292', c2: '#ffffff', glow: '#ff80ab' } },
+    { id: 'trai-nhen', name: 'Trái Nhện', price: 150e12, kind: 'crop', t: 117, look: { s: 'power', c1: '#424242', c2: '#e0e0e0', glow: '#9e9e9e' } },
+    { id: 'trai-am-thanh', name: 'Trái Âm Thanh', price: 180e12, kind: 'crop', t: 119, look: { s: 'power', c1: '#26a69a', c2: '#e0f2f1', glow: '#64ffda' } },
+    { id: 'trai-phuong-hoang', name: 'Trái Phượng Hoàng', price: 210e12, kind: 'crop', t: 121, look: { s: 'power', c1: '#29b6f6', c2: '#ffd54f', glow: '#40c4ff' } },
+  ]},
+  { name: 'Khu 11', sub: 'Biển bão tố', items: [
+    { id: 'trai-cong-khong-gian', name: 'Trái Cổng Không Gian', price: 250e12, kind: 'crop', t: 123, look: { s: 'power', c1: '#5e35b1', c2: '#80d8ff', glow: '#b388ff' } },
+    { id: 'trai-sam-set', name: 'Trái Sấm Sét', price: 290e12, kind: 'crop', t: 125, look: { s: 'power', c1: '#1e88e5', c2: '#ffff00', glow: '#448aff' } },
+    { id: 'trai-ap-luc', name: 'Trái Áp Lực', price: 340e12, kind: 'crop', t: 127, look: { s: 'power', c1: '#6a1b9a', c2: '#ff80ab', glow: '#ea80fc' } },
+    { id: 'trai-bao-tuyet', name: 'Trái Bão Tuyết', price: 410e12, kind: 'crop', t: 129, look: { s: 'power', c1: '#e3f2fd', c2: '#64b5f6', glow: '#82b1ff' } },
+    { id: 'trai-trong-luc', name: 'Trái Trọng Lực', price: 480e12, kind: 'crop', t: 131, look: { s: 'power', c1: '#311b92', c2: '#d1c4e9', glow: '#651fff' } },
+    { id: 'trai-voi-ma-mut', name: 'Trái Voi Ma Mút', price: 570e12, kind: 'crop', t: 133, look: { s: 'power', c1: '#795548', c2: '#ffe0b2', glow: '#bcaaa4' } },
+    { id: 'trai-khung-long-bao-chua', name: 'Trái Khủng Long Bạo Chúa', price: 670e12, kind: 'crop', t: 135, look: { s: 'power', c1: '#2e7d32', c2: '#c6ff00', glow: '#76ff03' } },
+    { id: 'trai-bot-deo', name: 'Trái Bột Dẻo', price: 790e12, kind: 'crop', t: 137, look: { s: 'power', c1: '#ffe0b2', c2: '#ff8a65', glow: '#ffd180' } },
+  ]},
+  { name: 'Khu 12', sub: 'Đảo huyền thoại', items: [
+    { id: 'trai-hac-anh', name: 'Trái Hắc Ảnh', price: 930e12, kind: 'crop', t: 139, look: { s: 'power', c1: '#212121', c2: '#7c4dff', glow: '#651fff' } },
+    { id: 'trai-noc-doc', name: 'Trái Nọc Độc', price: 1100e12, kind: 'crop', t: 141, look: { s: 'power', c1: '#7b1fa2', c2: '#76ff03', glow: '#b2ff59' } },
+    { id: 'trai-dieu-khien', name: 'Trái Điều Khiển', price: 1300e12, kind: 'crop', t: 143, look: { s: 'power', c1: '#00897b', c2: '#ffffff', glow: '#1de9b6' } },
+    { id: 'trai-khi-ga', name: 'Trái Khí Ga', price: 1500e12, kind: 'crop', t: 145, look: { s: 'power', c1: '#9ccc65', c2: '#ffee58', glow: '#c6ff00' } },
+    { id: 'trai-nguoi-tuyet', name: 'Trái Người Tuyết', price: 1800e12, kind: 'crop', t: 147, look: { s: 'power', c1: '#e1f5fe', c2: '#4fc3f7', glow: '#b3e5fc' } },
+    { id: 'trai-ho', name: 'Trái Hổ', price: 2100e12, kind: 'crop', t: 149, look: { s: 'power', c1: '#ff9800', c2: '#212121', glow: '#ffab40' } },
+    { id: 'trai-cao-chin-duoi', name: 'Trái Cáo Chín Đuôi', price: 2500e12, kind: 'crop', t: 151, look: { s: 'power', c1: '#3949ab', c2: '#ffffff', glow: '#8c9eff' } },
+    { id: 'trai-rong', name: 'Trái Rồng', price: 3000e12, kind: 'crop', t: 153, look: { s: 'power', c1: '#c62828', c2: '#ffb300', glow: '#ff1744' } },
+  ]},
+];
+
+const ITEMS = {};
+ZONES.forEach((z, zi) => z.items.forEach(it => {
+  it.zone = zi;
+  if (it.kind === 'egg') it.t = EGG_T;
+  if (it.kind === 'milk') it.t = 15;
+  if (it.kind === 'horse') it.t = HORSE_GROW;
+  if (it.kind === 'hive') it.t = HONEY_T;
+  it.unit = it.price / 10;                // rau củ quả, trứng, sữa = 1/10 giá
+  ITEMS[it.id] = it;
+}));
+const HONEY_UNIT = BEE_PRICE / 10;
+const PRODUCTS = { honey: { name: 'Mật ong', unit: HONEY_UNIT } };
+Object.values(ITEMS).forEach(it => {
+  if (['crop', 'egg', 'milk'].includes(it.kind)) PRODUCTS[it.id] = { name: it.prod || it.name, unit: it.unit };
+});
+
+// ---------- số và thời gian ----------
+function fmt(n) {
+  if (!isFinite(n)) return '0';
+  if (n < 1000) return String(Math.floor(n * 10) / 10);
+  const units = [[1e15, 'Qa'], [1e12, 'T'], [1e9, 'b'], [1e6, 'm'], [1e3, 'k']];
+  for (const [v, s] of units) {
+    if (n >= v) {
+      const x = n / v;
+      const str = x >= 100 ? String(Math.floor(x)) : x >= 10 ? String(Math.floor(x * 10) / 10) : String(Math.floor(x * 100) / 100);
+      return str + s;
+    }
+  }
+}
+function secs(ms) { const s = Math.max(0, Math.ceil(ms / 1000)); return s >= 60 ? Math.floor(s / 60) + ' phút ' + (s % 60) + ' giây' : s + ' giây'; }
+
+// ---------- trạng thái ô ----------
+function isReady(slot, now) {
+  const it = ITEMS[slot.id];
+  if (it.kind === 'hive') return slot.bees > 0 && now - slot.t0 >= dur(it);
+  return now - slot.t0 >= dur(it);
+}
+function progress(slot, now) {
+  const it = ITEMS[slot.id];
+  if (it.kind === 'hive' && !slot.bees) return 0;
+  return Math.min(1, (now - slot.t0) / dur(it));
+}
+function yieldOf(slot) {
+  const it = ITEMS[slot.id];
+  const m = mul();
+  if (it.kind === 'hive') return { key: 'honey', n: (slot.bees || 0) * m, value: (slot.bees || 0) * HONEY_UNIT * m };
+  if (it.kind === 'horse') return { key: null, n: 0, value: it.price * HORSE_SELL * m };
+  return { key: it.id, n: m, value: it.unit * m };
+}
+function refundOf(slot, now) {
+  const it = ITEMS[slot.id];
+  if (it.kind === 'horse' && isReady(slot, now)) return it.price * HORSE_SELL * mul();
+  let v = it.price / 2;
+  if (it.kind === 'hive') v += (slot.bees || 0) * BEE_PRICE / 2;
+  return v;
+}
+
+function newGame() {
+  return { coins: 10, zone: 0, slots: ZONES.map(() => Array(SLOTS).fill(null)), kho: {}, autoSell: false, earned: 0 };
+}
+function loadGame() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return newGame();
+    const g = Object.assign(newGame(), JSON.parse(raw));
+    g.slots = ZONES.map((_, zi) => {
+      const z = (g.slots && g.slots[zi]) || [];
+      return Array.from({ length: SLOTS }, (_, si) => (z[si] && ITEMS[z[si].id]) ? z[si] : null);
+    });
+    return g;
+  } catch (e) { return newGame(); }
+}
+function clone(g) { return { ...g, slots: g.slots.map(z => z.slice()), kho: { ...g.kho } }; }
+
+// ---------- hình vẽ ----------
+function Art({ it, p = 1, bees = 0 }) {
+  const L = it.look;
+  const crop = it.kind === 'crop';
+  const k = crop ? Math.max(0, (p - 0.3) / 0.7) : 1;   // độ chín
+  const fr = 0.35 + 0.65 * k, fo = 0.35 + 0.65 * k;
+  const glow = L.glow ? <circle cx="50" cy="55" r="44" fill={L.glow} opacity={0.18 + 0.12 * k} /> : null;
+  if (crop && p < 0.3) {
+    return <svg viewBox="0 0 100 100">{glow}
+      <path d="M50 92 V74" stroke={DG} strokeWidth="3" />
+      <ellipse cx="43" cy="72" rx="8" ry="4" fill={G} transform="rotate(-25 43 72)" />
+      <ellipse cx="57" cy="72" rx="8" ry="4" fill={G} transform="rotate(25 57 72)" />
+    </svg>;
+  }
+  const gs = crop ? 0.7 + 0.3 * k : 1;
+  const sc = `translate(50 94) scale(${gs}) translate(-50 -94)`;
+  let body = null;
+  const c1 = L.c1, c2 = L.c2;
+  switch (L.s) {
+    case 'grain':
+      body = [0, 1, 2, 3, 4].map(i => {
+        const x = 30 + i * 10, tx = x + (i - 2) * 4;
+        return <g key={i}>
+          <path d={`M${x} 94 Q${x + (i - 2) * 2} 60 ${tx} 34`} stroke="#9ccc65" strokeWidth="2.5" fill="none" />
+          <ellipse cx={tx} cy="28" rx="4.5" ry="11" fill={k > .7 ? c1 : '#c5d66b'} opacity={fo} />
+        </g>;
+      });
+      break;
+    case 'bush': {
+      const pts = [[37, 50], [62, 47], [50, 64], [67, 68], [33, 70], [52, 40]];
+      const r = 7 * (L.r || 1) * fr;
+      body = <g>
+        <path d="M50 94 V70" stroke="#6d4c41" strokeWidth="4" />
+        <circle cx="35" cy="62" r="18" fill={DG} /><circle cx="65" cy="60" r="18" fill={DG} />
+        <circle cx="50" cy="46" r="20" fill={G} /><circle cx="50" cy="70" r="17" fill={G} />
+        {pts.map(([x, y], i) => L.long
+          ? <ellipse key={i} cx={x} cy={y + 6} rx={(L.thin ? 2.6 : 4.5) * fr} ry={11 * fr} fill={c1} opacity={fo} transform={`rotate(${(i % 2 ? 12 : -12)} ${x} ${y})`} />
+          : <circle key={i} cx={x} cy={y} r={r} fill={c1} opacity={fo} />)}
+      </g>;
+      break;
+    }
+    case 'big': {
+      const rx = 27 * fr, ry = 19 * fr;
+      body = <g>
+        <path d="M14 80 Q30 60 50 70 T88 66" stroke={DG} strokeWidth="3" fill="none" />
+        <ellipse cx="22" cy="62" rx="12" ry="8" fill={G} transform="rotate(-20 22 62)" />
+        <ellipse cx="80" cy="58" rx="12" ry="8" fill={G} transform="rotate(20 80 58)" />
+        <ellipse cx="52" cy="72" rx={rx} ry={ry} fill={c1} opacity={fo} />
+        {L.net
+          ? <g stroke={c2} strokeWidth="1.2" fill="none" opacity={fo * .8}>
+              <path d={`M${52 - rx * .7} ${72 - ry * .5} L${52 + rx * .7} ${72 + ry * .5} M${52 - rx * .7} ${72 + ry * .5} L${52 + rx * .7} ${72 - ry * .5} M${52 - rx} 72 H${52 + rx}`} />
+            </g>
+          : <g stroke={c2} strokeWidth="2" fill="none" opacity={fo}>
+              <ellipse cx="52" cy="72" rx={rx * .35} ry={ry} /><ellipse cx="52" cy="72" rx={rx * .7} ry={ry} />
+            </g>}
+        <path d={`M52 ${72 - ry} q2 -7 7 -8`} stroke="#5d4037" strokeWidth="3" fill="none" />
+      </g>;
+      break;
+    }
+    case 'vine': {
+      const hang = [[30, 40], [50, 46], [70, 40], [40, 62], [62, 62]];
+      body = <g>
+        <rect x="16" y="22" width="4" height="72" fill="#795548" /><rect x="80" y="22" width="4" height="72" fill="#795548" />
+        <rect x="16" y="22" width="68" height="4" fill="#8d6e63" />
+        <path d="M18 90 Q30 50 50 30 T82 26" stroke={DG} strokeWidth="2.5" fill="none" />
+        {[22, 38, 54, 70].map((x, i) => <ellipse key={i} cx={x + 4} cy={30 + (i % 2) * 4} rx="9" ry="6" fill={i % 2 ? G : DG} />)}
+        {hang.map(([x, y], i) => L.grape
+          ? <g key={i} fill={c1} opacity={fo}>{[[0, 0], [-4, 5], [4, 5], [0, 10], [-3, 14], [3, 14], [0, 18]].map(([dx, dy], j) =>
+              <circle key={j} cx={x + dx * fr} cy={y + dy * fr} r={(L.tiny ? 2.4 : 3.6) * fr} />)}</g>
+          : <ellipse key={i} cx={x} cy={y + (L.ry || 10) * fr * .6} rx={(L.rx || 5) * fr} ry={(L.ry || 10) * fr} fill={c1} opacity={fo} />)}
+      </g>;
+      break;
+    }
+    case 'power': {
+      const r = 22 * fr;
+      body = <g>
+        <path d="M50 94 V80" stroke="#6d4c41" strokeWidth="3" />
+        <ellipse cx="40" cy="88" rx="9" ry="4" fill={G} transform="rotate(-20 40 88)" />
+        <circle cx="50" cy={60} r={r} fill={c1} opacity={fo} stroke={c2} strokeWidth="1.5" />
+        <g stroke={c2} strokeWidth="2.2" fill="none" opacity={fo} strokeLinecap="round">
+          <path d={`M${50 - r * .55} ${60 - r * .1} q${r * .2} ${-r * .45} ${r * .5} ${-r * .15} t${r * .5} ${r * .1}`} />
+          <path d={`M${50 - r * .6} ${60 + r * .35} q${r * .25} ${-r * .4} ${r * .55} ${-r * .1} t${r * .55} ${r * .05}`} />
+          <circle cx={50 + r * .35} cy={60 - r * .45} r={r * .12} />
+        </g>
+        <path d={`M50 ${60 - r} q-2 -8 4 -12`} stroke="#5d4037" strokeWidth="3" fill="none" />
+        <path d={`M53 ${60 - r - 9} q9 -6 14 1 q-8 4 -14 -1`} fill={G} />
+      </g>;
+      break;
+    }
+    case 'tree':
+    case 'palm': {
+      if (L.s === 'palm') {
+        body = <g>
+          <path d="M48 94 Q44 60 52 30" stroke="#8d6e63" strokeWidth="7" fill="none" />
+          {[-60, -25, 10, 45, 80, 120].map((a, i) => <ellipse key={i} cx="52" cy="30" rx="26" ry="6" fill={i % 2 ? G : DG} transform={`rotate(${a} 52 30) translate(20 0)`} />)}
+          {[[46, 36], [56, 37], [51, 42]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r={6 * fr} fill={c1} opacity={fo} />)}
+        </g>;
+        break;
+      }
+      const leaf = L.leaf || DG, leaf2 = L.leaf ? L.leaf : G;
+      const pts = [[36, 36], [58, 28], [68, 48], [42, 54], [54, 44], [30, 50]];
+      const r = 5.5 * (L.r || 1) * fr;
+      body = <g>
+        <path d="M46 94 L48 56 L52 56 L54 94 Z" fill="#6d4c41" />
+        <circle cx="50" cy="38" r="26" fill={leaf} /><circle cx="31" cy="48" r="17" fill={leaf2} /><circle cx="69" cy="48" r="17" fill={leaf2} />
+        {L.stars && [[30, 30], [70, 26], [62, 58], [38, 60]].map(([x, y], i) => <circle key={'s' + i} cx={x} cy={y} r="1.6" fill="#fff" />)}
+        {pts.map(([x, y], i) => L.oval
+          ? <ellipse key={i} cx={x} cy={y} rx={r * .75} ry={r * 1.25} fill={c1} opacity={fo} />
+          : <circle key={i} cx={x} cy={y} r={r} fill={c1} opacity={fo} stroke={L.spiky ? '#558b2f' : 'none'} strokeWidth={L.spiky ? 2 : 0} strokeDasharray={L.spiky ? '1.5 1.5' : 'none'} />)}
+      </g>;
+      break;
+    }
+    case 'root': {
+      const leaf = L.leaf || G;
+      body = <g>
+        {[-40, -20, 0, 20, 40].map((a, i) => L.carrot
+          ? <path key={i} d="M50 70 L50 30" stroke={leaf} strokeWidth="3" transform={`rotate(${a} 50 70)`} />
+          : <ellipse key={i} cx="50" cy={L.tall ? 40 : 50} rx="5" ry={L.tall ? 26 : 18} fill={i % 2 ? leaf : (L.leaf || DG)} transform={`rotate(${a} 50 70)`} />)}
+        <ellipse cx="50" cy="86" rx="34" ry="8" fill="rgba(0,0,0,.18)" />
+        {L.carrot
+          ? <path d={`M${50 - 11 * fr} 72 L${50 + 11 * fr} 72 L50 ${72 + 22 * fr} Z`} fill={c1} opacity={fo} />
+          : <ellipse cx="50" cy="76" rx={15 * fr} ry={11 * fr} fill={c1} opacity={fo} />}
+      </g>;
+      break;
+    }
+    case 'leafy': {
+      body = <g>
+        {[0, 45, 90, 135, 180, 225, 270, 315].map((a, i) =>
+          <ellipse key={i} cx="50" cy={L.fine ? 42 : 46} rx={L.fine ? 5 : 11} ry="20" fill={i % 2 ? c1 : c2} opacity={.75 + .25 * k} transform={`rotate(${a} 50 64)`} />)}
+        <circle cx="50" cy="64" r="8" fill={c2} />
+      </g>;
+      break;
+    }
+    case 'cabbage':
+      body = <g>
+        <circle cx="50" cy="64" r={28} fill={DG} />
+        <circle cx="50" cy="64" r={22 * fr} fill={c1} opacity={fo} />
+        <circle cx="50" cy="64" r={14 * fr} fill={c2} opacity={fo} />
+        <path d={`M50 ${64 - 14 * fr} V${64 + 14 * fr}`} stroke={c1} strokeWidth="1.5" />
+      </g>;
+      break;
+    case 'flower': {
+      const heads = L.n === 1 ? [[50, 34]] : [[32, 46], [52, 30], [70, 48]];
+      const pr = (L.big ? 1.5 : L.small ? .75 : 1) * fr;
+      body = <g>
+        {heads.map(([x, y], i) => <path key={'st' + i} d={`M50 94 Q${(x + 50) / 2} 70 ${x} ${y}`} stroke={DG} strokeWidth="3" fill="none" />)}
+        <ellipse cx="40" cy="76" rx="9" ry="4" fill={G} transform="rotate(-30 40 76)" />
+        <ellipse cx="60" cy="72" rx="9" ry="4" fill={G} transform="rotate(30 60 72)" />
+        {heads.map(([x, y], i) => <g key={i} opacity={fo}>
+          {[0, 45, 90, 135, 180, 225, 270, 315].map(a =>
+            <ellipse key={a} cx={x} cy={y - 8 * pr} rx={4 * pr} ry={8 * pr} fill={c1} transform={`rotate(${a} ${x} ${y})`} />)}
+          <circle cx={x} cy={y} r={5 * pr} fill={c2} />
+        </g>)}
+      </g>;
+      break;
+    }
+    case 'mush':
+      body = <g>
+        {[[34, 80, .8], [62, 78, 1], [48, 86, .7]].map(([x, y, s], i) => <g key={i}>
+          <rect x={x - 4 * s} y={y - 14 * s} width={8 * s} height={14 * s} rx="3" fill="#f5ecd7" />
+          <path d={`M${x - 14 * s * fr} ${y - 13 * s} Q${x} ${y - 13 * s - 20 * s * fr} ${x + 14 * s * fr} ${y - 13 * s} Z`} fill={c1} opacity={fo} />
+        </g>)}
+      </g>;
+      break;
+    case 'shoot':
+      body = <g>
+        {[[36, .8], [60, 1]].map(([x, s], i) => <g key={i} opacity={fo}>
+          <path d={`M${x - 10 * s} 92 L${x} ${92 - 46 * s * fr} L${x + 10 * s} 92 Z`} fill={c1} />
+          <path d={`M${x - 7 * s} 80 L${x + 7 * s} 76 M${x - 5 * s} 68 L${x + 5 * s} 64`} stroke={c2} strokeWidth="2" />
+        </g>)}
+      </g>;
+      break;
+    case 'sprout':
+      body = <g>
+        <rect x="16" y="70" width="68" height="20" rx="6" fill="#8d6e63" />
+        {Array.from({ length: 11 }, (_, i) => {
+          const x = 22 + i * 5.6, h = 22 + (i * 7 % 13);
+          return <g key={i} opacity={fo}>
+            <path d={`M${x} 72 Q${x + 3} ${72 - h / 2} ${x + 1} ${72 - h * fr}`} stroke={c1} strokeWidth="2.5" fill="none" />
+            <ellipse cx={x + 1} cy={72 - h * fr} rx="2.6" ry="3.4" fill={c2} />
+          </g>;
+        })}
+      </g>;
+      break;
+    case 'pond':
+      body = <g>
+        <ellipse cx="50" cy="64" rx="40" ry="26" fill="#0277bd" opacity=".55" />
+        <path d="M22 60 q6 -4 12 0 M60 78 q6 -4 12 0" stroke="#e1f5fe" strokeWidth="1.5" fill="none" />
+        {[[44, 58, 1], [66, 68, -1]].map(([x, y, d], i) => <g key={i} opacity={fo} transform={`translate(${x} ${y}) scale(${d * fr} ${fr})`}>
+          <ellipse cx="0" cy="0" rx="12" ry="6" fill={c1} />
+          <path d="M10 0 L18 -6 L18 6 Z" fill={c1} />
+          <circle cx="-7" cy="-1.5" r="1.4" fill="#222" />
+          <path d="M-3 -5 Q0 0 -3 5 M2 -5 Q5 0 2 5" stroke="#fff" strokeWidth="1" fill="none" opacity=".7" />
+        </g>)}
+      </g>;
+      break;
+    case 'bird': {
+      const ny = L.neck ? 44 - 24 * L.neck : 44;
+      body = <g>
+        <path d="M46 76 V90 M58 76 V90" stroke="#ff8f00" strokeWidth="3" />
+        <ellipse cx="54" cy="64" rx="24" ry="17" fill={c1} stroke="rgba(0,0,0,.2)" />
+        <ellipse cx="60" cy="62" rx="12" ry="8" fill="rgba(0,0,0,.1)" />
+        {L.neck ? <path d={`M38 58 L${32} ${ny + 6}`} stroke={c1} strokeWidth={L.neck > .8 ? 6 : 9} strokeLinecap="round" /> : null}
+        <circle cx="32" cy={ny} r="11" fill={L.neck > .8 ? c2 : c1} stroke="rgba(0,0,0,.2)" />
+        {L.flat
+          ? <ellipse cx="19" cy={ny + 2} rx="7" ry="3.5" fill={c2} />
+          : <path d={`M22 ${ny} L14 ${ny + 3} L22 ${ny + 5} Z`} fill="#ffb300" />}
+        {!L.flat && !L.neck ? <path d={`M28 ${ny - 10} q3 -6 6 0 q3 -6 6 1`} fill={c2} /> : null}
+        <circle cx="29" cy={ny - 2} r="1.8" fill="#222" />
+      </g>;
+      break;
+    }
+    case 'quad':
+      body = <g>
+        {[30, 40, 64, 74].map(x => <rect key={x} x={x} y="64" width="6" height="26" rx="2" fill={c1} stroke="rgba(0,0,0,.25)" />)}
+        <ellipse cx="54" cy="58" rx="30" ry="15" fill={c1} stroke="rgba(0,0,0,.25)" />
+        {L.spots && <g fill={c2}><circle cx="48" cy="54" r="6" /><circle cx="66" cy="60" r="5" /><circle cx="58" cy="50" r="3.5" /></g>}
+        <path d="M84 54 q8 8 4 20" stroke={c2} strokeWidth="3" fill="none" />
+        <path d="M30 52 L20 34" stroke={c1} strokeWidth="12" strokeLinecap="round" />
+        <ellipse cx="16" cy="34" rx="10" ry="7" fill={c1} stroke="rgba(0,0,0,.25)" transform="rotate(30 16 34)" />
+        {L.mane && <path d="M24 30 Q30 38 32 50" stroke={c2} strokeWidth="5" fill="none" />}
+        {L.spots && <path d="M14 26 l-4 -6 M22 26 l3 -6" stroke="#bdbdbd" strokeWidth="2.5" />}
+        <circle cx="14" cy="32" r="1.8" fill="#222" />
+      </g>;
+      break;
+    case 'dino':
+      body = <g>
+        {L.wings && <g fill={c2} opacity=".9"><path d="M48 50 L30 14 L44 26 L50 12 L58 30 L72 22 Z" /></g>}
+        <path d="M78 66 Q94 70 96 84" stroke={c1} strokeWidth="9" fill="none" strokeLinecap="round" />
+        {[40, 60].map(x => <rect key={x} x={x} y="66" width="8" height="24" rx="3" fill={c1} />)}
+        <ellipse cx="56" cy="62" rx="26" ry="16" fill={c1} />
+        {[44, 54, 64, 74].map(x => <path key={x} d={`M${x - 5} ${50 + (x - 44) / 6} L${x} ${40 + (x - 44) / 6} L${x + 5} ${50 + (x - 44) / 6} Z`} fill={c2} />)}
+        <path d="M36 56 Q28 40 24 26" stroke={c1} strokeWidth="10" fill="none" strokeLinecap="round" />
+        <ellipse cx="20" cy="24" rx="11" ry="7" fill={c1} />
+        {L.wings && <path d="M22 17 l-2 -8 M27 18 l2 -8" stroke={c2} strokeWidth="2.5" />}
+        <circle cx="17" cy="22" r="1.8" fill={L.wings ? '#ffeb3b' : '#222'} />
+      </g>;
+      break;
+    case 'hive':
+      body = <g>
+        <path d="M50 18 V26" stroke="#6d4c41" strokeWidth="3" />
+        {[[30, 32], [36, 44], [40, 56], [36, 68], [28, 80]].map(([rx, y], i) => <ellipse key={i} cx="50" cy={y} rx={rx} ry="8" fill={i % 2 ? c1 : '#ffca28'} stroke="#a1700b" />)}
+        <ellipse cx="50" cy="64" rx="6" ry="5" fill="#3e2723" />
+        {Array.from({ length: Math.min(bees, 5) }, (_, i) => <Bee key={i} x={20 + i * 15} y={i % 2 ? 26 : 90} s={.7} />)}
+      </g>;
+      break;
+    case 'bee':
+      body = <Bee x={50} y={56} s={2.2} />;
+      break;
+    default: body = null;
+  }
+  return <svg viewBox="0 0 100 100">{glow}<g transform={sc}>{body}</g></svg>;
+}
+function Bee({ x, y, s }) {
+  return <g transform={`translate(${x} ${y}) scale(${s})`}>
+    <ellipse cx="-2" cy="-6" rx="5" ry="3.5" fill="#e3f2fd" opacity=".9" />
+    <ellipse cx="4" cy="-6" rx="5" ry="3.5" fill="#e3f2fd" opacity=".9" />
+    <ellipse cx="0" cy="0" rx="9" ry="6" fill="#ffd600" />
+    <path d="M-3 -5.6 V5.6 M3 -5 V5" stroke="#212121" strokeWidth="2.4" />
+    <circle cx="-9" cy="0" r="3" fill="#212121" />
+  </g>;
+}
+
+function tileClass(it) {
+  if (it.look.s === 'pond') return 'water';
+  if (['egg', 'milk', 'horse', 'hive', 'bee'].includes(it.kind)) return 'grass';
+  return 'soil';
+}
+function infoLine(it) {
+  switch (it.kind) {
+    case 'crop': return `Thu ${fmt(it.unit * mul())} xu / ${tsec(it)} giây`;
+    case 'egg': return `Đẻ ${mul()} trứng ${fmt(it.unit * mul())} xu / ${tsec(it)} giây`;
+    case 'milk': return `Cho sữa ${fmt(it.unit * mul())} xu / ${tsec(it)} giây`;
+    case 'horse': return `Lớn sau ${tsec(it)} giây, bán ${fmt(it.price * HORSE_SELL * mul())} xu`;
+    case 'hive': return `Nuôi tối đa ${HIVE_MAX} con ong`;
+    case 'bee': return `Mật ${fmt(HONEY_UNIT * mul())} xu / con / ${tsec(ITEMS['to-ong'])} giây, cần tổ ong`;
+  }
+  return '';
+}
+
+// ---------- game ----------
+function App() {
+  const [g, setG] = useState(loadGame);
+  const gRef = useRef(g);
+  const [now, setNow] = useState(Date.now());
+  const [sel, setSel] = useState(null);        // chỉ số ô đang chọn ở khu hiện tại
+  const [modal, setModal] = useState(null);    // 'zones' | 'kho'
+  const [toast, setToast] = useState(null);
+  const admin = GameAdmin.useAdmin();
+  const [floaters, setFloaters] = useState([]);
+  const toastTimer = useRef(null);
+
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 250); return () => clearInterval(id); }, []);
+  useEffect(() => {
+    const id = setTimeout(() => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(g)); } catch (e) {} }, 300);
+    return () => clearTimeout(id);
+  }, [g]);
+  useEffect(() => {
+    const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(gRef.current)); } catch (e) {} };
+    window.addEventListener('beforeunload', save);
+    return () => window.removeEventListener('beforeunload', save);
+  }, []);
+
+  function commit(fn) {
+    const n = clone(gRef.current);
+    const r = fn(n, Date.now());
+    gRef.current = n;
+    setG(n);
+    return r;
+  }
+  function say(msg) {
+    setToast(msg);
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 1800);
+  }
+  function float(zi, si, text) {
+    const key = Math.random().toString(36).slice(2);
+    setFloaters(f => [...f, { key, zi, si, text }]);
+    setTimeout(() => setFloaters(f => f.filter(x => x.key !== key)), 900);
+  }
+
+  TURBO = admin;
+  const zi = g.zone;
+  const zone = ZONES[zi];
+  const slots = g.slots[zi];
+  const hives = slots.map((s, i) => [s, i]).filter(([s]) => s && s.id === 'to-ong');
+
+  function collectInto(n, z, i, t) {
+    const s = n.slots[z][i];
+    const y = yieldOf(s);
+    if (!y.key || !y.n) return 0;
+    if (n.autoSell) n.coins += y.value; else n.kho[y.key] = (n.kho[y.key] || 0) + y.n;
+    n.earned += y.value;
+    n.slots[z][i] = { ...s, t0: t };
+    return y.value;
+  }
+
+  function buy(it) {
+    if (it.kind === 'bee') return addBee();
+    const r = commit((n) => {
+      if (n.coins < it.price) return 'Chưa đủ xu';
+      const z = n.slots[n.zone];
+      let i = (sel != null && !z[sel]) ? sel : z.indexOf(null);
+      if (i < 0) return 'Khu này hết ô trống';
+      n.coins -= it.price;
+      z[i] = { id: it.id, t0: Date.now(), ...(it.kind === 'hive' ? { bees: 0 } : {}) };
+      return i;
+    });
+    if (typeof r === 'string') say(r); else { setSel(r); float(zi, r, '-' + fmt(it.price)); }
+  }
+  function addBee(hiveIdx) {
+    const r = commit((n, t) => {
+      const z = n.slots[n.zone];
+      let i = hiveIdx;
+      if (i == null && sel != null && z[sel] && z[sel].id === 'to-ong' && z[sel].bees < HIVE_MAX) i = sel;
+      if (i == null) i = z.findIndex(s => s && s.id === 'to-ong' && s.bees < HIVE_MAX);
+      if (i < 0 || i == null) return z.some(s => s && s.id === 'to-ong') ? 'Tổ ong đã đầy' : 'Cần mua tổ ong trước';
+      if (z[i].bees >= HIVE_MAX) return 'Tổ ong đã đầy';
+      if (n.coins < BEE_PRICE) return 'Chưa đủ xu';
+      n.coins -= BEE_PRICE;
+      z[i] = { ...z[i], bees: z[i].bees + 1, t0: z[i].bees ? z[i].t0 : t };
+      return i;
+    });
+    if (typeof r === 'string') say(r); else float(zi, r, '+1 ong');
+  }
+  function clickTile(i) {
+    const s = slots[i];
+    if (s && ITEMS[s.id].kind !== 'horse' && isReady(s, Date.now())) {
+      const v = commit((n, t) => collectInto(n, n.zone, i, t));
+      if (v) float(zi, i, '+' + fmt(v));
+    }
+    setSel(i);
+  }
+  function harvestAll() {
+    const list = [];
+    commit((n, t) => {
+      n.slots[n.zone].forEach((s, i) => {
+        if (s && ITEMS[s.id].kind !== 'horse' && isReady(s, t)) {
+          const v = collectInto(n, n.zone, i, t);
+          if (v) list.push([i, v]);
+        }
+      });
+    });
+    if (!list.length) say('Chưa có gì để thu hoạch');
+    list.forEach(([i, v]) => float(zi, i, '+' + fmt(v)));
+  }
+  function removeAt(i) {
+    const s = slots[i];
+    if (!s) return;
+    const it = ITEMS[s.id];
+    const v = refundOf(s, Date.now());
+    const horseSale = it.kind === 'horse' && isReady(s, Date.now());
+    if (!horseSale && !confirm(`Dỡ bỏ ${it.name}? Bạn nhận lại ${fmt(v)} xu (một nửa giá).`)) return;
+    commit((n) => { n.coins += v; n.earned += horseSale ? v : 0; n.slots[n.zone][i] = null; });
+    float(zi, i, '+' + fmt(v));
+  }
+  function sellKho(key) {
+    let total = 0;
+    commit((n) => {
+      const keys = key ? [key] : Object.keys(n.kho);
+      keys.forEach(k => { const q = n.kho[k] || 0; if (PRODUCTS[k]) total += q * PRODUCTS[k].unit; delete n.kho[k]; });
+      n.coins += total;
+    });
+    if (total) say(`Bán được ${fmt(total)} xu`);
+  }
+  function setZone(z) { commit(n => { n.zone = z; }); setSel(null); setModal(null); }
+  function reset() {
+    if (!confirm('Chơi lại từ đầu? Mọi thứ sẽ bị xoá.')) return;
+    const n = newGame(); gRef.current = n; setG(n); setSel(null);
+  }
+
+  const khoEntries = Object.entries(g.kho).filter(([k, q]) => q > 0 && PRODUCTS[k]);
+  const khoCount = khoEntries.reduce((a, [, q]) => a + q, 0);
+  const khoValue = khoEntries.reduce((a, [k, q]) => a + q * PRODUCTS[k].unit, 0);
+  const readyHere = slots.filter(s => s && ITEMS[s.id].kind !== 'horse' && isReady(s, now)).length;
+  const used = slots.filter(Boolean).length;
+  const selSlot = sel != null ? slots[sel] : null;
+
+  return <div className="wrap">
+    <div className="top">
+      <div className="brand">
+        <h1>Nông Trại 12 Khu</h1>
+        <small>Trồng cây, nuôi con vật, bán nông sản để mở rộng</small>
+      </div>
+      {window.self === window.top && <a className="back" href="./">Về Game Hub</a>}
+      <div className="coins" title="Số xu"><span className="coin"></span>{fmt(g.coins)} xu</div>
+    </div>
+
+    <div className="bar">
+      <div className="zone-title">{zone.name}<span>{zone.sub} · {used}/{SLOTS} ô</span></div>
+      <button className="btn primary" onClick={() => setModal('zones')}>Chuyển khu</button>
+      <button className="btn" onClick={harvestAll} disabled={!readyHere}>Thu hoạch hết{readyHere ? ` (${readyHere})` : ''}</button>
+      <button className="btn" onClick={() => setModal('kho')}>Kho: {khoCount} món · {fmt(khoValue)} xu</button>
+      <label className="toggle"><input type="checkbox" checked={g.autoSell} onChange={e => commit(n => { n.autoSell = e.target.checked; })} />Tự bán khi thu</label>
+    </div>
+
+    <div className="main">
+      <div className="field">
+        {slots.map((s, i) => {
+          const fl = floaters.filter(f => f.zi === zi && f.si === i);
+          if (!s) return <button key={i} className={'tile empty' + (sel === i ? ' sel' : '')} onClick={() => setSel(i)} title="Ô trống">
+            <span className="plus">+</span>
+            {fl.map(f => <span key={f.key} className="floater">{f.text}</span>)}
+          </button>;
+          const it = ITEMS[s.id];
+          const p = progress(s, now);
+          const rd = isReady(s, now);
+          const y = yieldOf(s);
+          return <button key={i} className={`tile ${tileClass(it)}` + (sel === i ? ' sel' : '') + (rd ? ' ready' : '')} onClick={() => clickTile(i)} title={it.name}>
+            <Art it={it} p={p} bees={s.bees || 0} />
+            {it.kind === 'hive' && <span className="cnt">{s.bees}/{HIVE_MAX}</span>}
+            {rd ? <span className="badge">{it.kind === 'horse' ? 'Bán được' : '+' + fmt(y.value)}</span>
+              : (it.kind !== 'hive' || s.bees > 0) && <span className="prog"><i style={{ width: (p * 100) + '%' }} /></span>}
+            {fl.map(f => <span key={f.key} className="floater">{f.text}</span>)}
+          </button>;
+        })}
+      </div>
+
+      <div className="side">
+        {sel != null && <div className="card">
+          {selSlot ? (() => {
+            const it = ITEMS[selSlot.id];
+            const rd = isReady(selSlot, now);
+            const left = dur(it) - (now - selSlot.t0);
+            const y = yieldOf(selSlot);
+            return <div className="detail">
+              <div className={'ic tile ' + tileClass(it)}><Art it={it} p={progress(selSlot, now)} bees={selSlot.bees || 0} /></div>
+              <div>
+                <b>{it.name}</b> <span style={{ color: 'var(--muted)', fontSize: 12.5 }}>ô {sel + 1}</span>
+                {it.kind === 'hive' && <p>Ong: <b>{selSlot.bees}/{HIVE_MAX}</b></p>}
+                {it.kind === 'horse'
+                  ? <p>{rd ? <b>Ngựa đã lớn, bán được {fmt(y.value)} xu</b> : <>Đang lớn, còn <b>{secs(left)}</b></>}</p>
+                  : it.kind === 'hive' && !selSlot.bees ? <p>Mua ong để bắt đầu lấy mật</p>
+                  : <p>{rd ? <b>Đã sẵn sàng, bấm vào ô để thu</b> : <>Còn <b>{secs(left)}</b></>} · mỗi lần {fmt(y.value)} xu</p>}
+                <div className="acts">
+                  {rd && it.kind !== 'horse' && <button className="btn small primary" onClick={() => clickTile(sel)}>Thu hoạch</button>}
+                  {it.kind === 'horse' && rd && <button className="btn small primary" onClick={() => removeAt(sel)}>Bán ngựa {fmt(y.value)} xu</button>}
+                  {it.kind === 'hive' && <button className="btn small" disabled={selSlot.bees >= HIVE_MAX || g.coins < BEE_PRICE} onClick={() => addBee(sel)}>Thêm ong ({fmt(BEE_PRICE)})</button>}
+                  {!(it.kind === 'horse' && rd) && <button className="btn small danger" onClick={() => removeAt(sel)}>Dỡ bỏ</button>}
+                </div>
+              </div>
+            </div>;
+          })() : <div className="empty-note">Ô {sel + 1} đang trống. Bấm "Mua" ở cửa hàng để đặt vào ô này.</div>}
+        </div>}
+
+        <div className="card">
+          <h3>Cửa hàng {zone.name}<small>giá đất / con</small></h3>
+          <div className="shop">
+            {zone.items.map(it => {
+              const can = g.coins >= it.price;
+              const noHive = it.kind === 'bee' && !hives.length;
+              return <div className="row" key={it.id}>
+                <div className={'ic tile ' + tileClass(it)}><Art it={it} p={1} bees={3} /></div>
+                <div>
+                  <b>{it.name}</b>
+                  <div className="meta">{infoLine(it)}</div>
+                  <div className={'price' + (can ? '' : ' no')}><span className="coin sm"></span> {fmt(it.price)} xu</div>
+                </div>
+                <button className="btn small" disabled={!can || noHive || (it.kind !== 'bee' && used >= SLOTS)} onClick={() => buy(it)}>Mua</button>
+              </div>;
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <details className="help">
+      <summary>Cách chơi</summary>
+      <ul>
+        <li>Bắt đầu với 10 xu. Mua đất trồng cây hoặc mua con vật ở cửa hàng, mỗi khu có {SLOTS} ô.</li>
+        <li>Cây chín thì bấm vào ô để thu hoạch, cây tự mọc lại. Rau củ quả bán được 1/10 giá đất.</li>
+        <li>Con vật đẻ trứng: {EGG_T} giây một quả. Ong: {HONEY_T} giây thu mật một lần (cần tổ ong). Ngựa nuôi lớn rồi bán giá gấp 1.2 lần.</li>
+        <li>Nông sản vào kho, mở Kho để bán. Bật "Tự bán khi thu" để nhận xu ngay.</li>
+        <li>Muốn chuyển khu thì bấm "Chuyển khu" rồi chọn khu. Cây ở khu khác vẫn lớn trong lúc bạn đi vắng.</li>
+      </ul>
+    </details>
+    <div className="foot">
+      <span>Tổng đã kiếm: {fmt(g.earned)} xu</span>
+      {admin && <span className="turbo-on">Admin: nhanh hơn {TURBO_SPEED} lần, thu nhập x{TURBO_MUL}</span>}
+      <button className="btn small danger" onClick={reset}>Chơi lại từ đầu</button>
+    </div>
+
+    {modal === 'zones' && <div className="modal-bg" onClick={() => setModal(null)}>
+      <div className="modal" onClick={e => e.stopPropagation()}>
+        <h2>Chọn khu<button className="btn small" onClick={() => setModal(null)}>Đóng</button></h2>
+        <div className="zones">
+          {ZONES.map((z, i) => {
+            const zs = g.slots[i];
+            const u = zs.filter(Boolean).length;
+            const r = zs.filter(s => s && ITEMS[s.id].kind !== 'horse' && isReady(s, now)).length;
+            const prices = z.items.map(it => it.price);
+            return <button key={i} className={'zcard' + (i === zi ? ' cur' : '')} onClick={() => setZone(i)}>
+              <b>{z.name}</b>
+              <span className="s">{z.sub}</span>
+              <span className="s">Giá từ {fmt(Math.min(...prices))} đến {fmt(Math.max(...prices))} xu</span>
+              <span className="r">{u}/{SLOTS} ô{r ? <> · <span className="ready">{r} ô chờ thu</span></> : null}{i === zi ? ' · đang ở đây' : ''}</span>
+            </button>;
+          })}
+        </div>
+      </div>
+    </div>}
+
+    {modal === 'kho' && <div className="modal-bg" onClick={() => setModal(null)}>
+      <div className="modal" onClick={e => e.stopPropagation()}>
+        <h2>Kho nông sản<button className="btn small" onClick={() => setModal(null)}>Đóng</button></h2>
+        {khoEntries.length ? <>
+          {khoEntries.map(([k, q]) => <div className="kho-row" key={k}>
+            <span>{PRODUCTS[k].name} <span className="q">× {fmt(q)} · {fmt(PRODUCTS[k].unit)} xu/món</span></span>
+            <b>{fmt(q * PRODUCTS[k].unit)} xu</b>
+            <button className="btn small" onClick={() => sellKho(k)}>Bán</button>
+          </div>)}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
+            <button className="btn primary" onClick={() => sellKho(null)}>Bán tất cả · {fmt(khoValue)} xu</button>
+          </div>
+        </> : <div className="empty-note">Kho đang trống. Thu hoạch cây và trứng để có hàng bán.</div>}
+      </div>
+    </div>}
+
+    {toast && <div className="toast">{toast}</div>}
+  </div>;
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
