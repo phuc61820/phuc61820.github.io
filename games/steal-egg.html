@@ -50,7 +50,7 @@
 <body>
 <div id="wrap">
   <header>
-    <h1>Trom Trung</h1>
+    <h1>Trộm Trứng</h1><button id="snowOpen" hidden>🎄 Noel</button>
     <div class="spacer"></div>
     <div class="stat coin"><b id="uiCoin">0</b><span>Vang</span></div>
     <div class="stat inc"><b id="uiInc">0</b><span>Vang/giay</span></div>
@@ -127,7 +127,7 @@ function makeZone(z){
 
 function reset(){
   S = {
-    coin:100, pets:[], incub:[],
+    fruitTime:0, coin:100, pets:[], incub:[],
     player:{ x:HOME_X, y:(ROAD_TOP+ROAD_BOT)/2, r:14, stun:0, alert:0, stealT:0, stealTarget:null, dir:1 },
     zones: [], up:{ speed:0, steal:0, hatch:0, stealth:0 }, time:0, maxZone:0,
   };
@@ -150,7 +150,7 @@ function playerSpeed(){ return (175 + S.up.speed*26) * (isAdmin()?2:1); }       
 function stealTime(){ return isAdmin() ? 0.1 : Math.max(0.35, 1.6 - S.up.steal*0.12); }
 function hatchTime(){ return isAdmin() ? 0.3 : Math.max(0.7, 4.5 - S.up.hatch*0.4); }
 function detectMul(){ return isAdmin() ? 0 : Math.max(0.15, 1 - S.up.stealth*0.1); }
-function incomeMul(){ return isAdmin() ? 10 : 1; }
+function incomeMul(){ return (isAdmin() ? 10 : 1)*(S.fruitTime>0?2:1); }
 GameAdmin.setInfo('Chạy nhanh gấp đôi, trộm và ấp trứng gần như tức thì, thú bảo vệ không bao giờ phát hiện, vàng mỗi giây x10. Nút dưới đây cộng thêm vàng.');
 GameAdmin.setActions([{ label:'+10.000 vàng', run:()=>{ S.coin+=10000; } }]);
 function buyUp(k){ const cost=upCost(k);
@@ -165,7 +165,7 @@ function income(){ let s=0; for(const p of S.pets) s+=p.val; return s; }
 function curZone(){ return Math.max(0, Math.min(ZONES, Math.round((S.player.x-HOME_X)/ZONE_W))); }
 
 function step(dt){
-  S.time+=dt;
+  S.time+=dt; S.fruitTime=Math.max(0,S.fruitTime-dt);
   S.coin += income()*incomeMul()*dt;
   const p=S.player;
 
@@ -354,6 +354,9 @@ function syncShop(){ document.querySelectorAll('.card').forEach(d=>{ const k=d.d
   d.classList.toggle('poor', S.coin<cost); });
 }
 function syncHud(){
+  const label=S.fruitTime>0?'🍎 ×2 '+Math.ceil(S.fruitTime)+'s · Noel':'🎄 Noel';
+  const button=document.getElementById('snowOpen');
+  if(button.textContent!==label) button.textContent=label;
   document.getElementById('uiCoin').textContent=Math.floor(S.coin);
   document.getElementById('uiInc').textContent=income()*incomeMul();
   document.getElementById('uiPet').textContent=S.pets.length;
@@ -393,7 +396,7 @@ function startGame(){ document.getElementById('overlay').style.display='none'; r
 
 last=performance.now();
 function loop(now){ let dt=(now-last)/1000; last=now; if(dt>0.05)dt=0.05;
-  if(running) step(dt);
+  if(running && !snow.open) step(dt);
   draw(); syncHud(); syncShop();
   const shop=document.getElementById('shop');
   if(shopFlash>0){ shopFlash-=dt; shop.style.filter=`brightness(${1+Math.sin(shopFlash*40)*.3})`; } else shop.style.filter='';
@@ -402,6 +405,149 @@ function loop(now){ let dt=(now-last)/1000; last=now; if(dt>0.05)dt=0.05;
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+</script>
+<style>
+header{flex-wrap:wrap}
+#snowOpen,#snow button{border:1px solid #76dfc9;border-radius:12px;background:#134b52;color:white;padding:9px 13px;font:bold 14px system-ui;cursor:pointer;touch-action:manipulation}
+#snow{margin:auto;width:min(92vw,430px);max-height:90dvh;padding:20px;border:1px solid #76dfc9;border-radius:22px;background:radial-gradient(ellipse at top,#155568,#09172f 80%);color:#efffff;text-align:center;line-height:1.5}
+#snow::backdrop{background:#040920ce}
+#snow h2{font-size:21px;margin:12px 0}
+#snow small{color:#91f3df;letter-spacing:1px}
+#snow .action{background:#ffe192;color:#16223b;border:none;width:100%;margin-top:14px;padding:13px}
+#snow progress{width:100%;accent-color:#ff6577}
+#snow .icon{font-size:64px}
+#snow .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:12px auto}
+#snow .grid button{font-size:25px}
+#snow button:disabled{opacity:.55}
+#snow input{padding:10px;border-radius:10px;border:none;width:55%}
+#snow form,#snow details{margin-top:12px;font-size:14px}
+#snow summary{cursor:pointer;color:#aceee9}
+</style>
+<dialog id="snow" aria-label="Sự kiện Giáng sinh">
+<button style="float:right" aria-label="Đóng" onclick="this.closest('dialog').close()">✕</button>
+<small>❄ GIÁNG SINH · 05/12 – 06/01 ❄</small>
+<section id="quest"></section>
+<details><summary>Tỉ lệ trứng Giáng sinh</summary><div id="rates"></div></details>
+<form id="luckForm"><input aria-label="Mật khẩu may mắn" type="password" autocomplete="off" placeholder="Mật khẩu"><button>May mắn ×1000</button></form>
+<p id="luckNote" role="status"></p>
+</dialog>
+<script>
+const vietnamDate=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',day:'2-digit',month:'2-digit'});
+function christmasActive(date=new Date()){
+  const [day,month]=vietnamDate.format(date).split('/').map(Number);
+  return (month===12 && day>=5) || (month===1 && day<=6);
+}
+const snow = document.getElementById('snow');
+(()=>{
+  const quest = document.getElementById('quest');
+  const form = document.getElementById('luckForm');
+  const note = document.getElementById('luckNote');
+  let hp=1000000, base=-1, lucky=false;
+  function battle(){
+    quest.innerHTML = '<h2>1/3 · Quái vật băng</h2><div class="icon">👹</div><progress max="1000000"></progress><p></p><button class="action">⚔ Tấn công · 25.000 sát thương</button>';
+    function update(){
+      quest.querySelector('progress').value=hp;
+      quest.querySelector('p').textContent=hp.toLocaleString('vi-VN')+' / 1.000.000 HP';
+    }
+    update();
+    quest.querySelector('button').onclick=()=>{
+      hp=Math.max(0,hp-25000);
+      update();
+      quest.querySelector('.icon').animate([{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'none'}],130);
+      if(!hp) search();
+    };
+  }
+  function search(){
+    base=Math.floor(Math.random()*9);
+    quest.innerHTML='<h2>2/3 · Căn cứ bí mật</h2><p>Quái đã gục! Chọn ô để dò dấu chân trong tuyết.</p><div class="grid"></div><p role="status"></p>';
+    const grid=quest.querySelector('.grid');
+    for(let i=0;i<9;i++){
+      const tile=document.createElement('button');
+      tile.textContent='🌲';
+      tile.setAttribute('aria-label','Khám phá ô '+(i+1));
+      grid.append(tile);
+      tile.onclick=()=>{
+        if(i===base){
+          quest.innerHTML='<h2>2/3 · Đã tìm thấy căn cứ!</h2><div class="icon">🏰</div><p>Có một quả trứng trong kho quà.</p><button class="action">🥚 Trộm trứng Giáng sinh</button>';
+          quest.querySelector('button').onclick=steal;
+        }else{
+          tile.disabled=true;
+          tile.textContent='🐾';
+          const distance=Math.abs(i%3-base%3)+Math.abs(Math.floor(i/3)-Math.floor(base/3));
+          grid.nextElementSibling.textContent='Cách căn cứ '+distance+' bước ngang hoặc dọc.';
+        }
+      };
+    }
+  }
+  const openButton=document.getElementById('snowOpen');
+  function refreshSeason(){
+    const active=christmasActive();
+    openButton.hidden=!active;
+    if(!active && snow.open) snow.close();
+    return active;
+  }
+  refreshSeason();
+  setInterval(refreshSeason,1000);
+  document.addEventListener('visibilitychange',refreshSeason);
+  snow.addEventListener('click',e=>{
+    if(!refreshSeason()){ e.preventDefault(); e.stopImmediatePropagation(); }
+  },true);
+  openButton.onclick=()=>{
+    if(!refreshSeason()) return;
+    if(!running) startGame();
+    keys={}; jEnd(); snow.showModal();
+  };
+  snow.onclose=()=>{ keys={}; last=performance.now(); };
+  const prizes=[
+    ['Thường',700,25,'#eefaff'],
+    ['Hiếm',250,80,'#78bbff'],
+    ['Huyền thoại',30,250,'#ffcd62'],
+    ['Thần thoại',10,600,'#fc85cd'],
+    ['Mythic',5,1200,'#ab83ff'],
+    ['Giáng sinh Bông Tuyết',3,3000,'#52ffef'],
+    ['Bí mật',2,6000,'#ff485f']
+  ];
+  prizes.forEach(([name,weight,value,color],i)=>TIERS['snow'+i]={name,value,color});
+  document.getElementById('rates').innerHTML=prizes.map(([name,w])=>name+' · '+(w/10).toLocaleString('vi-VN')+'%').join('<br>')+'<br>×1000 chọn trứng tốt nhất trong 1.000 lượt quay.';
+  form.onsubmit=e=>{
+    e.preventDefault();
+    if(form.querySelector('input').value!=='12345'){
+      note.textContent='Mật khẩu chưa đúng.';
+      return;
+    }
+    lucky=true; form.hidden=true;
+    note.textContent='🍀 May mắn ×1000 đã bật cho các lần trộm tiếp theo.';
+  };
+  function roll(){
+    let ticket=Math.floor(Math.random()*1000);
+    return prizes.findIndex(([,weight])=>(ticket-=weight)<0);
+  }
+  function steal(){
+    let best=roll();
+    if(lucky) for(let i=1;i<1000;i++) best=Math.max(best,roll());
+    const tier='snow'+best, pet=TIERS[tier];
+    Audio2.steal();
+    S.pets.push({tier,val:pet.value,x:S.player.x,y:S.player.y,done:true});
+    Audio2.hatch();
+    quest.innerHTML='<h2>3/3 · Đào tuyết</h2><p style="color:'+pet.color+'">Trứng '+pet.name+' đã nở! +'+pet.value+' vàng/giây</p><p>Đào tìm Trái Giáng Sinh để nhân đôi vàng.</p><div class="grid"></div>';
+    const grid=quest.querySelector('.grid');
+    const fruit=Math.floor(Math.random()*9);
+    for(let i=0;i<9;i++){
+      const tile=document.createElement('button');
+      tile.textContent='❄️';
+      tile.setAttribute('aria-label','Đào tuyết ô '+(i+1));
+      grid.append(tile);
+      tile.onclick=()=>{
+        if(i!==fruit){tile.disabled=true; tile.textContent='🕳️'; return;}
+        S.fruitTime+=60;
+        quest.innerHTML='<h2>Trái Giáng Sinh</h2><div class="icon">🍎</div><p>Đã nhận thêm 60 giây vàng ×2! Thời gian chỉ tính khi chơi trên bản đồ.</p><button class="action">Về bản đồ</button><button style="margin-top:10px">Chơi lại sự kiện</button>';
+        quest.querySelector('.action').onclick=()=>snow.close();
+        quest.lastElementChild.onclick=()=>{hp=1000000; battle();};
+      };
+    }
+  }
+  battle();
+})();
 </script>
 </body>
 </html>
