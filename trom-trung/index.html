@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trộm Trứng - nhặt trứng, chạy về căn cứ, nuôi pet</title>
+<meta name="description" content="Trộm Trứng: game 3D kiểu khối. Nhặt trứng của thú canh, chạy thật nhanh về căn cứ, ấp ra pet kiếm tiền, nâng cấp máy chạy bộ để mở khu mới. Sắp cho chơi.">
+<script src="../js/analytics.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Baloo+2:wght@500;700;800&display=swap&subset=vietnamese" rel="stylesheet">
+<!--
+  Landing page của game Trộm Trứng 3D. Cảnh 3D đầu trang dựng bằng Three.js (khối, không dùng ảnh ngoài).
+  Khi có bản chơi: đặt GAME_URL trong <script> cuối trang (vd 'play/' hoặc 'game.html'),
+  nút "Sắp mở" tự thành "Chơi ngay".
+-->
+<style>
+  :root {
+    --sky: #5bb8ff;
+    --sky-deep: #1f6fd1;
+    --ink: #17203d;
+    --yolk: #ffcc2e;
+    --grass: #4caf50;
+    --guard: #ff6a3d;
+    --pen: #3ecf8e;
+    --speed: #3d8bff;
+    --paper: #ffffff;
+    --mist: #eaf5ff;
+    --display: 'Bungee', 'Baloo 2', system-ui, sans-serif;
+    --body: 'Baloo 2', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--body); color: var(--ink); background: var(--mist); line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+  :focus-visible { outline: 3px solid var(--yolk); outline-offset: 3px; border-radius: 10px; }
+
+  /* ---------- Hero 3D ---------- */
+  .hero { position: relative; min-height: 100vh; min-height: 100svh; overflow: hidden; isolation: isolate;
+    background: linear-gradient(180deg, var(--sky-deep) 0%, var(--sky) 55%, #a6dcff 100%); }
+  #scene { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; display: block; }
+
+  .top { display: flex; justify-content: space-between; align-items: center; padding: 20px clamp(16px, 4vw, 48px); }
+  .top a { text-decoration: none; font-weight: 800; font-size: 15px; color: #fff; padding: 7px 14px; border-radius: 12px;
+    background: rgba(10, 20, 60, .35); }
+  .top a:hover { background: rgba(10, 20, 60, .55); }
+
+  .copy { max-width: 600px; padding: clamp(10px, 5vh, 60px) clamp(16px, 4vw, 48px) 0; }
+  h1 {
+    font-family: var(--display); font-weight: 400; line-height: 1.18; color: var(--yolk);
+    font-size: clamp(50px, 8.6vw, 108px);
+    -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill;
+    text-shadow: 0 6px 0 var(--ink);
+  }
+  h1 span { display: block; color: #fff; }
+  .panel { margin-top: 20px; max-width: 440px; padding: 14px 18px; border-radius: 16px; background: rgba(12, 22, 60, .55);
+    color: #fff; backdrop-filter: blur(4px); }
+  .lead { font-size: clamp(17px, 2vw, 20px); font-weight: 700; line-height: 1.4; }
+  .status { margin-top: 8px; display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; color: #cfe6ff; }
+  .status i { width: 10px; height: 10px; border-radius: 3px; background: var(--guard); flex: none; }
+
+  .actions { margin-top: 20px; display: flex; flex-wrap: wrap; gap: 12px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; min-height: 54px; padding: 0 26px;
+    border-radius: 14px; font-family: var(--body); font-weight: 800; font-size: 19px; text-decoration: none;
+    border: 3px solid var(--ink); cursor: pointer; box-shadow: 0 5px 0 var(--ink);
+  }
+  .btn:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
+  .btn-play { background: #36d05a; color: #fff; -webkit-text-stroke: 1px var(--ink); paint-order: stroke fill; }
+  .btn-play[aria-disabled="true"] { background: #9aa6bf; color: #fff; cursor: not-allowed; }
+  .btn-play[aria-disabled="true"]:active { transform: none; box-shadow: 0 5px 0 var(--ink); }
+  .btn-ghost { background: #fff; color: var(--ink); }
+
+  /* Nhãn nổi theo vị trí 3D (lời nhắc phím E, +1 pet) */
+  .tag3d { position: absolute; z-index: 1; pointer-events: none; transform: translate(-50%, -100%);
+    display: flex; align-items: center; gap: 8px; white-space: nowrap; opacity: 0; transition: opacity .2s;
+    font-weight: 800; font-size: 16px; color: #fff; background: rgba(12, 22, 60, .72); padding: 6px 12px 6px 6px; border-radius: 12px; }
+  .tag3d.on { opacity: 1; }
+  .tag3d.plain { padding: 4px 12px; background: var(--pen); color: var(--ink); }
+  kbd { display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 6px; border-radius: 8px;
+    background: #fff; color: var(--ink); font-family: var(--display); font-size: 16px; box-shadow: 0 3px 0 #9aa6bf; }
+  .hint { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; font-size: 14px; font-weight: 700; color: rgba(255,255,255,.9); text-shadow: 0 1px 2px rgba(0,0,0,.4); }
+
+  /* Không có WebGL: chỉ còn nền trời + chữ */
+  .hero.no3d .hint { display: none; }
+
+  /* ---------- Cách chơi ---------- */
+  .how { padding: clamp(56px, 9vw, 100px) clamp(16px, 4vw, 48px); max-width: 1180px; margin: 0 auto; }
+  .how h2 { font-family: var(--display); font-weight: 400; font-size: clamp(30px, 4.4vw, 46px); color: var(--ink); }
+  .how > p { margin-top: 6px; font-size: 18px; color: #4a5578; max-width: 52ch; }
+  .steps { list-style: none; margin-top: 34px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; counter-reset: step; }
+  .steps li { counter-increment: step; position: relative; background: var(--paper); border: 3px solid var(--ink); border-radius: 18px;
+    padding: 22px 20px 24px; box-shadow: 0 6px 0 var(--c, var(--ink)); }
+  .steps li:nth-child(1) { --c: var(--yolk); }
+  .steps li:nth-child(2) { --c: var(--guard); }
+  .steps li:nth-child(3) { --c: var(--pen); }
+  .steps li:nth-child(4) { --c: var(--speed); }
+  .steps li::before { content: counter(step); display: grid; place-items: center; width: 46px; height: 46px; border-radius: 12px;
+    background: var(--c); border: 3px solid var(--ink); font-family: var(--display); font-size: 22px; color: var(--ink); margin-bottom: 14px; }
+  .steps h3 { font-size: 21px; font-weight: 800; line-height: 1.2; }
+  .steps p { margin-top: 8px; color: #4a5578; font-size: 16.5px; }
+  .steps kbd { height: 26px; min-width: 26px; font-size: 14px; border: 2px solid var(--ink); box-shadow: 0 2px 0 var(--ink); vertical-align: 1px; }
+  .loop { margin-top: 26px; font-weight: 700; color: #4a5578; }
+
+  /* ---------- Trứng ---------- */
+  .eggs { background: var(--sky-deep); color: #fff; padding: clamp(56px, 9vw, 100px) clamp(16px, 4vw, 48px); }
+  .eggs-in { max-width: 1180px; margin: 0 auto; }
+  .eggs h2 { font-family: var(--display); font-weight: 400; font-size: clamp(30px, 4.4vw, 46px);
+    -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; text-shadow: 0 4px 0 var(--ink); }
+  .eggs h2 b { color: var(--yolk); font-weight: 400; }
+  .eggs-in > p { margin-top: 8px; font-size: 18px; color: #dbeaff; max-width: 52ch; }
+  .rare { margin-top: 34px; display: grid; grid-template-columns: 1.2fr 1fr; gap: 20px; align-items: stretch; }
+  .card { background: rgba(12, 22, 60, .45); border: 3px solid var(--ink); border-radius: 18px; padding: 22px; }
+  .card h3 { font-size: 22px; font-weight: 800; line-height: 1.2; }
+  .card > p { margin-top: 6px; color: #cfe1ff; font-size: 16.5px; }
+  .egg-row { margin-top: 20px; display: flex; gap: 12px; }
+  .egg-tile { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px 8px 12px;
+    border-radius: 14px; background: rgba(255,255,255,.06); border: 2px solid transparent; transition: border-color .3s, background .3s; }
+  .egg-tile.hot { border-color: var(--yolk); background: rgba(255, 204, 46, .14); }
+  .egg-tile b { font-size: 17px; font-weight: 800; }
+  .egg { width: 64px; height: 82px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; border: 3px solid var(--ink); box-shadow: inset -8px -6px 0 rgba(0,0,0,.18); }
+  .egg.rainbow { background: linear-gradient(170deg, #ff6b6b 0%, #ffcc2e 30%, #3ecf8e 55%, #3d8bff 78%, #a855f7 100%); }
+  .egg.crystal { background: linear-gradient(150deg, #ffffff 0%, #c9f1ff 40%, #7fd3ff 70%, #c4b5fd 100%); }
+  .egg.comet { background: radial-gradient(circle at 34% 30%, #fff 0 4px, transparent 5px), radial-gradient(circle at 64% 62%, #ffe08a 0 3px, transparent 4px), linear-gradient(160deg, #3b2a8f 0%, #1b1f5e 60%, #ff8a3d 100%); }
+  .shout { margin-top: 18px; display: flex; gap: 10px; align-items: flex-start; background: rgba(0,0,0,.35); border-radius: 12px; padding: 10px 14px; font-weight: 700; font-size: 16px; }
+  .shout span { color: var(--yolk); flex: none; }
+  .track { position: relative; height: 14px; border-radius: 7px; border: 3px solid var(--ink); background: linear-gradient(90deg, var(--pen), var(--yolk) 55%, var(--guard)); margin: 66px 0 10px; }
+  .track .egg { position: absolute; bottom: 12px; transform: translateX(-50%); }
+  .track .e1 { left: 12.5%; width: 28px; height: 36px; background: #fff6e0; }
+  .track .e2 { left: 37.5%; width: 36px; height: 46px; background: #ffe08a; }
+  .track .e3 { left: 62.5%; width: 44px; height: 56px; background: #ff9f6b; }
+  .track .e4 { left: 87.5%; width: 54px; height: 70px; background: linear-gradient(160deg, #e9d5ff, #a855f7); }
+  .ends { display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; font-weight: 800; font-size: 15px; line-height: 1.2; }
+  @media (max-width: 860px) { .rare { grid-template-columns: 1fr; } }
+  @media (max-width: 480px) { .ends { font-size: 13px; } .egg-tile b { font-size: 15px; } }
+
+  /* ---------- 16 khu ---------- */
+  .zones { padding: clamp(56px, 9vw, 100px) clamp(16px, 4vw, 48px); background: var(--mist); }
+  .zones-in { max-width: 1180px; margin: 0 auto; }
+  .zones h2 { font-family: var(--display); font-weight: 400; font-size: clamp(30px, 4.4vw, 46px); color: var(--ink); }
+  .zones h2 b { color: var(--speed); font-weight: 400; }
+  .zones-in > p { margin-top: 8px; font-size: 18px; color: #4a5678; max-width: 56ch; }
+  .zone-list { list-style: none; margin-top: 30px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .zone { position: relative; background: var(--paper); border: 3px solid var(--ink); border-radius: 18px; padding: 16px 16px 18px;
+    box-shadow: 0 6px 0 var(--c); display: flex; flex-direction: column; gap: 6px; }
+  .zone .no { display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: var(--c);
+    border: 3px solid var(--ink); font-family: var(--display); font-size: 17px; color: var(--ink); }
+  .zone h3 { font-size: 20px; font-weight: 800; line-height: 1.15; margin-top: 4px; }
+  .zone h3 small { display: block; font-size: 14px; font-weight: 700; color: #6a7594; margin-top: 2px; }
+  .zone .need { align-self: flex-start; margin-top: 4px; padding: 3px 10px; border-radius: 9px; border: 2px solid var(--ink);
+    background: #e3eeff; font-weight: 800; font-size: 15px; }
+  .zone .need.free { background: #d6f5e3; }
+  .zone .boss { font-size: 15px; color: #4a5678; line-height: 1.3; }
+  .zone .boss b { color: var(--ink); }
+  @media (max-width: 980px) { .zone-list { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 760px) { .zone-list { grid-template-columns: repeat(2, 1fr); gap: 12px; } .zone h3 { font-size: 18px; } }
+  @media (max-width: 400px) { .zone { padding: 12px 12px 14px; } .zone h3 { font-size: 16.5px; } .zone .need, .zone .boss { font-size: 13.5px; } }
+
+  footer { background: var(--ink); color: #9aa6c8; padding: 26px clamp(16px, 4vw, 48px) 34px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 14px; }
+  footer a { text-decoration: none; font-weight: 700; color: #dbe4ff; }
+
+  @media (max-width: 980px) { .steps { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 760px) {
+    .copy { padding-top: 6px; }
+    .panel { padding: 12px 14px; }
+    .hint { display: none; }
+  }
+  @media (max-width: 560px) { .steps { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+<script type="importmap">
+  { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+
+<section class="hero" id="hero">
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <div class="tag3d" id="tagPick"><kbd>E</kbd>Nhặt trứng</div>
+  <div class="tag3d" id="tagDrop"><kbd>E</kbd>Thả vào khu nuôi</div>
+  <div class="tag3d plain" id="tagPet">+1 pet</div>
+
+  <header class="top">
+    <a href="../">phuc61820</a>
+    <a href="../games/">Game Hub</a>
+  </header>
+
+  <div class="copy">
+    <h1>Trộm <span>Trứng</span></h1>
+    <div class="panel">
+      <p class="lead">Chạy vào các khu để lấy trứng của thú canh, về căn cứ trước khi bị bắt, ấp ra pet để kiếm tiền.</p>
+      <p class="status"><i></i>Game đang làm, sắp cho chơi</p>
+    </div>
+    <div class="actions">
+      <a class="btn btn-play" id="playBtn" aria-disabled="true" role="link">Sắp mở</a>
+      <a class="btn btn-ghost" href="../games/">Chơi game khác</a>
+    </div>
+  </div>
+  <p class="hint">Di chuột để nghiêng góc nhìn</p>
+</section>
+
+<section class="how">
+  <h2>Cách chơi</h2>
+  <p>Mỗi chuyến đi là một vòng: lấy trứng, chạy về, ấp pet, rồi nâng cấp để đi lấy trứng hiếm hơn.</p>
+  <ol class="steps">
+    <li><h3>Tiếp cận và nhặt trứng</h3><p>Lại gần trứng và ấn phím <kbd>E</kbd> để nhặt.</p></li>
+    <li><h3>Chạy thật nhanh về căn cứ</h3><p>Mỗi trứng đều có thú canh (hổ, rồng, quái vật…) đuổi theo bạn. Nếu chậm, bạn sẽ bị bắt và mất trứng.</p></li>
+    <li><h3>Thả trứng vào khu nuôi</h3><p>Khi về đến căn cứ, đặt trứng vào khu nuôi để nó nở thành pet, giúp bạn kiếm tiền tự động.</p></li>
+    <li><h3>Nâng cấp tốc độ</h3><p>Nâng cấp máy chạy bộ (treadmill) để tăng tốc và mở khóa khu mới, nơi có trứng hiếm hơn.</p></li>
+  </ol>
+</section>
+
+<section class="eggs">
+  <div class="eggs-in">
+    <h2><b>Càng nhanh</b> đi càng xa</h2>
+    <p>Nâng cấp máy chạy bộ để đủ tốc độ vào khu mới. Khu càng xa, thú canh càng mạnh và trứng càng hiếm.</p>
+    <div class="rare">
+      <div class="card">
+        <h3>Trứng hiếm</h3>
+        <p>Xuất hiện ngẫu nhiên. Khi có trứng hiếm, cả server đều nhận được thông báo.</p>
+        <div class="egg-row">
+          <div class="egg-tile" data-egg="Cầu Vồng"><div class="egg rainbow"></div><b>Cầu Vồng</b></div>
+          <div class="egg-tile" data-egg="Pha Lê"><div class="egg crystal"></div><b>Pha Lê</b></div>
+          <div class="egg-tile" data-egg="Sao Băng"><div class="egg comet"></div><b>Sao Băng</b></div>
+        </div>
+        <p class="shout" aria-live="polite"><span>[Server]</span><em id="shoutText" style="font-style:normal">Một quả trứng Sao Băng vừa xuất hiện!</em></p>
+      </div>
+      <div class="card">
+        <h3>Mở khu mới</h3>
+        <p>Khu đầu tiên ai cũng vào được. Mỗi khu sau cần tốc độ cao hơn, trứng to hơn và nở lâu hơn.</p>
+        <div class="track"><div class="egg e1"></div><div class="egg e2"></div><div class="egg e3"></div><div class="egg e4"></div></div>
+        <div class="ends four"><span>Khu dễ</span><span>Trung cấp</span><span>Nâng cao</span><span>Cuối game</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="zones" id="khu">
+  <div class="zones-in">
+    <h2><b>16 khu</b> để trộm trứng</h2>
+    <p>Khu đầu tiên ai cũng vào được. Muốn vào khu sau phải đủ tốc độ, và mỗi khu có một thú canh riêng.</p>
+    <ol class="zone-list">
+      <li class="zone" style="--c:#8bd35a"><span class="no">1</span><h3>Khu Rừng<small>Forest</small></h3><span class="need free">Vào ngay</span><p class="boss">Thú canh: <b>Gà</b> (Chicken)</p></li>
+      <li class="zone" style="--c:#6ec6ff"><span class="no">2</span><h3>Hồ Nước<small>Lake</small></h3><span class="need">Tốc độ 900</span><p class="boss">Thú canh: <b>Thiên Nga</b> (Swan)</p></li>
+      <li class="zone" style="--c:#ffd27a"><span class="no">3</span><h3>Sa Mạc<small>Desert</small></h3><span class="need">Tốc độ 10K</span><p class="boss">Thú canh: <b>Bọ Cạp</b> (Scorpion)</p></li>
+      <li class="zone" style="--c:#3fbf6f"><span class="no">4</span><h3>Rừng Rậm<small>Jungle</small></h3><span class="need">Tốc độ 40K</span><p class="boss">Thú canh: <b>Hổ</b> (Tiger)</p></li>
+      <li class="zone" style="--c:#cfeaff"><span class="no">5</span><h3>Vùng Tuyết<small>Snow</small></h3><span class="need">Tốc độ 170K</span><p class="boss">Thú canh: <b>Người Tuyết</b> (Yeti)</p></li>
+      <li class="zone" style="--c:#ff7a45"><span class="no">6</span><h3>Núi Lửa<small>Volcano</small></h3><span class="need">Tốc độ 700K</span><p class="boss">Thú canh: <b>Chó Ba Đầu</b> (Cerberus)</p></li>
+      <li class="zone" style="--c:#3d8bff"><span class="no">7</span><h3>Đại Dương Sâu Thẳm<small>Abyss Ocean</small></h3><span class="need">Tốc độ 2.5M</span><p class="boss">Thú canh: <b>Cá Voi Trắng</b> (Beluga Whale)</p></li>
+      <li class="zone" style="--c:#c9a46a"><span class="no">8</span><h3>Tiền Sử<small>Prehistoric</small></h3><span class="need">Tốc độ 18M</span><p class="boss">Thú canh: <b>Khủng Long Bạo Chúa</b> (T&#8209;Rex)</p></li>
+      <li class="zone" style="--c:#8f9bff"><span class="no">9</span><h3>Vùng Đất Bão Tố<small>Stormlands</small></h3><span class="need">Tốc độ 150M</span><p class="boss">Thú canh: <b>Bò Tót Bão Tố</b> (Tempest Bull)</p></li>
+      <li class="zone" style="--c:#9b6bff"><span class="no">10</span><h3>Vũ Trụ<small>Cosmic</small></h3><span class="need">Tốc độ 700M</span><p class="boss">Thú canh: <b>Bộ Xương Vũ Trụ</b> (Cosmic Skeleton Boss)</p></li>
+      <li class="zone" style="--c:#ff9fc8"><span class="no">11</span><h3>Rừng Hoa Anh Đào<small>Cherry Blossom</small></h3><span class="need">Tốc độ 2.5B</span><p class="boss">Thú canh: <b>Hổ Oni</b> (Oni Tiger)</p></li>
+      <li class="zone" style="--c:#e0b040"><span class="no">12</span><h3>Đền Thờ Titan<small>Titan Temple</small></h3><span class="need">Tốc độ 7B</span><p class="boss">Thú canh: <b>Vua Khỉ Đột</b> (Gorilla King)</p></li>
+      <li class="zone" style="--c:#ff5a5a"><span class="no">13</span><h3>Thiên Thần & Ác Quỷ<small>Angels &amp; Demons</small></h3><span class="need">Tốc độ 20B</span><p class="boss">Thú canh: <b>Tổng Lãnh Thiên Thần / Kẻ Thiêu Đốt Thế Giới</b> (ArchAngel / World Burner)</p></li>
+      <li class="zone" style="--c:#58e0c0"><span class="no">14</span><h3>Rừng Tinh Linh<small>Enchanted Forest</small></h3><span class="need">Tốc độ 50B</span><p class="boss">Thú canh: <b>Sư Tử Mặt Trời</b> (Celestial Sunlion)</p></li>
+      <li class="zone" style="--c:#7cf06a"><span class="no">15</span><h3>Hành Tinh Ngoài Hành Tinh<small>Alien Planet</small></h3><span class="need">Tốc độ 150B</span><p class="boss">Thú canh: <b>Khủng Long Hắc Diện Thạch</b> (Obsidian Rex)</p></li>
+      <li class="zone" style="--c:#a8d8ff"><span class="no">16</span><h3>Lãnh Nguyên<small>Tundra</small></h3><span class="need">Tốc độ 300B</span><p class="boss">Thú canh: <b>Khỉ Đột Băng</b> (Ice Gorilla)</p></li>
+    </ol>
+  </div>
+</section>
+
+<footer>
+  <span>Trộm Trứng của Tiến Phúc</span>
+  <span><a href="../">Trang chủ</a> &nbsp; <span data-build-stamp></span></span>
+</footer>
+
+<script>
+  // Đặt link bản chơi ở đây khi đã upload (vd 'play/'). Để trống = "Sắp mở".
+  var GAME_URL = '';
+  (function() {
+    var btn = document.getElementById('playBtn');
+    if (GAME_URL) {
+      btn.href = GAME_URL;
+      btn.removeAttribute('aria-disabled');
+      btn.removeAttribute('role');
+      btn.textContent = 'Chơi ngay';
+    } else {
+      btn.addEventListener('click', function(e) { e.preventDefault(); });
+    }
+  })();
+
+  // Thông báo toàn server: lần lượt đổi tên trứng hiếm và làm sáng ô tương ứng
+  (function() {
+    var tiles = document.querySelectorAll('.egg-tile');
+    var text = document.getElementById('shoutText');
+    var i = 2;
+    function show() {
+      var name = tiles[i].getAttribute('data-egg');
+      tiles.forEach(function(t, j) { t.classList.toggle('hot', j === i); });
+      text.textContent = 'Một quả trứng ' + name + ' vừa xuất hiện!';
+    }
+    show();
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(function() { i = (i + 1) % tiles.length; show(); }, 3500);
+  })();
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+const hero = document.getElementById('hero');
+const canvas = document.getElementById('scene');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+} catch (e) {
+  hero.classList.add('no3d');
+}
+
+if (renderer) start();
+
+function start() {
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(0xa6dcff, 45, 95);
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
+
+  scene.add(new THREE.HemisphereLight(0xdff1ff, 0x3b7a2a, 1.1));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.8);
+  sun.position.set(12, 26, 14);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 80 });
+  scene.add(sun);
+
+  // ---------- Khối dựng ----------
+  const mats = {};
+  function mat(color, extra) {
+    const k = color + JSON.stringify(extra || {});
+    return mats[k] || (mats[k] = new THREE.MeshStandardMaterial(Object.assign({ color, roughness: .55, metalness: 0 }, extra)));
+  }
+  function box(w, h, d, color, x = 0, y = 0, z = 0, parent, extra) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, extra));
+    m.position.set(x, y, z);
+    m.castShadow = true; m.receiveShadow = true;
+    (parent || scene).add(m);
+    return m;
+  }
+  function pivot(x, y, z, parent) { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; }
+
+  // Nền chấm tròn kiểu baseplate
+  function studTexture(base, stud) {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d');
+    g.fillStyle = base; g.fillRect(0, 0, 64, 64);
+    g.fillStyle = 'rgba(0,0,0,.18)'; g.beginPath(); g.arc(34, 35, 17, 0, Math.PI * 2); g.fill();
+    g.fillStyle = stud; g.beginPath(); g.arc(32, 32, 17, 0, Math.PI * 2); g.fill();
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+  const groundTex = studTexture('#4caf50', '#58bd5c');
+  groundTex.repeat.set(60, 60);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), new THREE.MeshStandardMaterial({ map: groundTex, roughness: .8 }));
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+
+  // Đường chạy
+  const pathTex = studTexture('#d9b36b', '#e3c07e'); pathTex.repeat.set(16, 2);
+  const path = new THREE.Mesh(new THREE.PlaneGeometry(32, 4), new THREE.MeshStandardMaterial({ map: pathTex, roughness: .9 }));
+  path.rotation.x = -Math.PI / 2; path.position.set(0, .02, 1.5); path.receiveShadow = true; scene.add(path);
+
+  // ---------- Nhân vật khối ----------
+  function makeAvatar(shirt, pants) {
+    const g = new THREE.Group();
+    box(2, 2, 1, shirt, 0, 3, 0, g);
+    const head = box(1.3, 1.3, 1.3, 0xffd54f, 0, 4.66, 0, g);
+    box(.18, .32, .05, 0x1d1d1d, -.3, .14, .66, head);
+    box(.18, .32, .05, 0x1d1d1d, .3, .14, .66, head);
+    box(.6, .1, .05, 0x1d1d1d, 0, -.24, .66, head);
+    const armL = pivot(-1.5, 3.9, 0, g), armR = pivot(1.5, 3.9, 0, g);
+    box(1, 2, 1, 0xffd54f, 0, -.9, 0, armL); box(1, 2, 1, 0xffd54f, 0, -.9, 0, armR);
+    const legL = pivot(-.5, 2, 0, g), legR = pivot(.5, 2, 0, g);
+    box(1, 2, 1, pants, 0, -1, 0, legL); box(1, 2, 1, pants, 0, -1, 0, legR);
+    scene.add(g);
+    return { g, armL, armR, legL, legR };
+  }
+  function runPose(a, t, speed, carry) {
+    const s = Math.sin(t * speed) * .9;
+    a.legL.rotation.x = s; a.legR.rotation.x = -s;
+    if (carry) { a.armL.rotation.x = a.armR.rotation.x = Math.PI; }
+    else { a.armL.rotation.x = -s; a.armR.rotation.x = s; }
+    a.g.children[0].position.y = 3 + Math.abs(Math.sin(t * speed)) * .12;
+  }
+
+  function makeEgg(color, emissive) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(.9, 24, 18),
+      new THREE.MeshStandardMaterial({ color, roughness: .3, metalness: emissive ? .35 : 0, emissive: emissive || 0x000000, emissiveIntensity: .35 }));
+    m.scale.y = 1.3; m.castShadow = true;
+    return m;
+  }
+
+  function pedestal(x, z, ring) {
+    const g = new THREE.Group(); g.position.set(x, 0, z);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.7, 1.2, 8), mat(0x9aa3b5));
+    base.position.y = .6; base.castShadow = base.receiveShadow = true; g.add(base);
+    const r = new THREE.Mesh(new THREE.TorusGeometry(1.55, .12, 8, 24), mat(ring, { emissive: ring, emissiveIntensity: .8 }));
+    r.rotation.x = Math.PI / 2; r.position.y = 1.15; g.add(r);
+    scene.add(g);
+    return g;
+  }
+
+  // ---------- Thú canh ----------
+  function makeTiger() {
+    const g = new THREE.Group();
+    const body = box(3.2, 1.6, 1.6, 0xff8a1f, 0, 2, 0, g);
+    for (const x of [-1, -.2, .6]) box(.26, 1.64, 1.64, 0x222222, x, 0, 0, body);
+    const head = box(1.5, 1.4, 1.5, 0xff8a1f, 2.1, 2.5, 0, g);
+    box(.05, .3, .22, 0x111111, .76, .2, -.35, head); box(.05, .3, .22, 0x111111, .76, .2, .35, head);
+    box(.4, .3, .7, 0xfff3e0, .76, -.35, 0, head);
+    box(.35, .45, .3, 0xff8a1f, -.3, .9, -.5, head); box(.35, .45, .3, 0xff8a1f, -.3, .9, .5, head);
+    const tail = pivot(-1.6, 2.5, 0, g); box(1.4, .3, .3, 0xff8a1f, -.7, 0, 0, tail); tail.rotation.z = -.6;
+    const legs = [[1.1, .5], [1.1, -.5], [-1.1, .5], [-1.1, -.5]].map(([x, z]) => { const p = pivot(x, 1.25, z, g); box(.6, 1.25, .6, 0xff8a1f, 0, -.62, 0, p); return p; });
+    scene.add(g);
+    return { g, legs, tail };
+  }
+  function makeDragon() {
+    const g = new THREE.Group();
+    box(2.6, 1.8, 1.8, 0x2fbf71, 0, 3.2, 0, g);
+    box(.8, 1.6, .8, 0x2fbf71, 1.3, 4.3, 0, g);
+    const head = box(1.5, 1.1, 1.2, 0x2fbf71, 1.9, 5.2, 0, g);
+    box(.06, .25, .2, 0xffee58, .76, .15, -.3, head); box(.06, .25, .2, 0xffee58, .76, .15, .3, head);
+    box(.2, .5, .2, 0xfff3e0, -.3, .75, -.35, head); box(.2, .5, .2, 0xfff3e0, -.3, .75, .35, head);
+    box(2.4, .5, .3, 0xffd54f, -.1, 2.5, .8, g); box(2.4, .5, .3, 0xffd54f, -.1, 2.5, -.8, g);
+    const wL = pivot(0, 3.9, .9, g), wR = pivot(0, 3.9, -.9, g);
+    box(2, .12, 2.4, 0x1e8e55, 0, 0, 1.2, wL); box(2, .12, 2.4, 0x1e8e55, 0, 0, -1.2, wR);
+    scene.add(g);
+    return { g, wL, wR };
+  }
+  function makeMonster() {
+    const g = new THREE.Group();
+    const body = box(2.6, 3.2, 2.2, 0x8e5cf7, 0, 2.6, 0, g);
+    box(1.4, 1.4, .1, 0xffffff, 0, .5, 1.12, body);
+    const pupil = box(.6, .6, .1, 0x17203d, 0, .5, 1.2, body);
+    box(.3, .7, .3, 0xffd54f, -.8, 1.9, 0, body); box(.3, .7, .3, 0xffd54f, .8, 1.9, 0, body);
+    box(1.6, .3, .1, 0x17203d, 0, -.7, 1.12, body);
+    box(.8, 1, .8, 0x6d3fd6, -.7, .5, 0, g); box(.8, 1, .8, 0x6d3fd6, .7, .5, 0, g);
+    scene.add(g);
+    return { g, pupil };
+  }
+
+  // ---------- Bãi trứng (bên phải) ----------
+  const pedGold = pedestal(10.5, 1.5, 0xffcc2e);
+  const goldEgg = makeEgg(0xffcc2e, 0xff9f00); scene.add(goldEgg);
+  const pedBlue = pedestal(8, -6.5, 0x3d8bff);
+  const blueEgg = makeEgg(0x6fb1ff); blueEgg.position.set(8, 2.4, -6.5); scene.add(blueEgg);
+  const pedRed = pedestal(15.5, -4.5, 0xff5a64);
+  const redEgg = makeEgg(0xff7a7a); redEgg.position.set(15.5, 2.4, -4.5); scene.add(redEgg);
+
+  const tiger = makeTiger();
+  const TIGER_HOME = new THREE.Vector3(13.5, 0, 3.5);
+  const dragon = makeDragon(); dragon.g.position.set(10.8, 0, -8.4); dragon.g.rotation.y = -2.3;
+  const monster = makeMonster(); monster.g.position.set(17.8, 0, -2.2); monster.g.rotation.y = -.9;
+
+  // ---------- Căn cứ (bên trái) ----------
+  const baseTex = studTexture('#c7cfdd', '#d3dae6'); baseTex.repeat.set(7, 6);
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(14, .3, 12), new THREE.MeshStandardMaterial({ map: baseTex, roughness: .7 }));
+  plate.position.set(-14, .15, 0); plate.receiveShadow = true; scene.add(plate);
+
+  // Khu nuôi: hàng rào gỗ quanh ô cỏ
+  const PEN = new THREE.Vector3(-12.5, 0, 2.2);
+  box(5.6, .32, 5, 0x7ed957, PEN.x, .3, PEN.z);
+  for (let i = -2; i <= 2; i++) {
+    box(.35, 1.4, .35, 0x9c6b3c, PEN.x + i * 1.35, 1, PEN.z - 2.5); box(.35, 1.4, .35, 0x9c6b3c, PEN.x + i * 1.35, 1, PEN.z + 2.5);
+    box(.35, 1.4, .35, 0x9c6b3c, PEN.x - 2.8, 1, PEN.z + i * 1.2);
+  }
+  box(5.6, .25, .2, 0xb07a45, PEN.x, 1.35, PEN.z - 2.5); box(5.6, .25, .2, 0xb07a45, PEN.x, 1.35, PEN.z + 2.5);
+  box(.2, .25, 5, 0xb07a45, PEN.x - 2.8, 1.35, PEN.z);
+
+  // Pet đã nở trong khu nuôi
+  function makePet(color, x, z) {
+    const g = new THREE.Group(); g.position.set(x, .45, z);
+    box(1, .9, 1, color, 0, .45, 0, g);
+    box(.12, .18, .05, 0x1d1d1d, -.2, .6, .51, g); box(.12, .18, .05, 0x1d1d1d, .2, .6, .51, g);
+    box(.3, .15, .25, 0xff9f1c, 0, .4, .6, g);
+    scene.add(g);
+    return g;
+  }
+  const pets = [makePet(0xfff3a8, -13.6, 1.2), makePet(0x9ad0ff, -11.4, 3.4), makePet(0xffb3c7, -13.8, 3.6)];
+  pets.forEach(p => p.rotation.y = .6);
+
+  // Máy chạy bộ và một bạn đang tập
+  const TM = new THREE.Vector3(-16, .3, -3.8);
+  box(4.4, .5, 1.8, 0x2b3245, TM.x, TM.y + .25, TM.z);
+  const beltTex = (() => {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 16;
+    const g = c.getContext('2d'); g.fillStyle = '#11151f'; g.fillRect(0, 0, 64, 16);
+    g.fillStyle = '#3a4258'; for (let i = 0; i < 64; i += 16) g.fillRect(i, 0, 4, 16);
+    const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.repeat.set(3, 1); return t;
+  })();
+  const belt = new THREE.Mesh(new THREE.BoxGeometry(4, .08, 1.4), new THREE.MeshStandardMaterial({ map: beltTex }));
+  belt.position.set(TM.x, TM.y + .54, TM.z); scene.add(belt);
+  box(.2, 2.6, .2, 0x9aa3b5, TM.x + 2, TM.y + 1.8, TM.z - .8); box(.2, 2.6, .2, 0x9aa3b5, TM.x + 2, TM.y + 1.8, TM.z + .8);
+  box(.9, .6, 1.8, 0x3d8bff, TM.x + 2.1, TM.y + 3.2, TM.z, null, { emissive: 0x3d8bff, emissiveIntensity: .3 });
+  const runner = makeAvatar(0x36d05a, 0x2b3245);
+  runner.g.position.set(TM.x - .2, TM.y + .58, TM.z); runner.g.rotation.y = Math.PI / 2;
+
+  // Cột cờ căn cứ
+  box(.25, 7, .25, 0xe8ecf4, -19.5, 3.5, 1.5);
+  const flag = box(2.6, 1.6, .1, 0x3d8bff, -18.1, 6.1, 1.5);
+
+  // ---------- Cảnh xung quanh ----------
+  function tree(x, z, s = 1) {
+    box(.9 * s, 3 * s, .9 * s, 0x8d5a2b, x, 1.5 * s, z);
+    box(3.4 * s, 2.4 * s, 3.4 * s, 0x2e9d48, x, 3.9 * s, z);
+    box(2.2 * s, 1.6 * s, 2.2 * s, 0x37b356, x, 5.8 * s, z);
+  }
+  [[-24, -10, 1.2], [-6, -13, 1], [3, -16, 1.3], [22, -12, 1.1], [26, 2, 1], [-27, 6, 1], [-2, -9, .8], [20, 8, .9]].forEach(a => tree(...a));
+  const clouds = [];
+  [[-20, 22, -30], [5, 25, -36], [26, 21, -28], [-34, 19, -20]].forEach(([x, y, z], i) => {
+    const g = new THREE.Group(); g.position.set(x, y, z);
+    box(8, 2, 4, 0xffffff, 0, 0, 0, g, { roughness: 1 }); box(5, 2, 3.4, 0xffffff, 1, 1.4, 0, g, { roughness: 1 });
+    g.traverse(o => { o.castShadow = false; });
+    scene.add(g); clouds.push(g);
+  });
+
+  // ---------- Người chơi ----------
+  const hero3d = makeAvatar(0xff5a64, 0x2a3a8f);
+  const PICK = 8.2, DROP = -8.6, Z = 1.5;
+  hero3d.g.position.set(PICK, 0, Z);
+
+  // ---------- Nhãn nổi ----------
+  const tags = { pick: document.getElementById('tagPick'), drop: document.getElementById('tagDrop'), pet: document.getElementById('tagPet') };
+  const v = new THREE.Vector3();
+  function place(el, pos, on) {
+    el.classList.toggle('on', on);
+    if (!on) return;
+    v.copy(pos).project(camera);
+    el.style.left = ((v.x + 1) / 2 * hero.clientWidth) + 'px';
+    el.style.top = ((1 - v.y) / 2 * hero.clientHeight) + 'px';
+  }
+
+  // ---------- Kịch bản 1 vòng (10 giây) ----------
+  const CYCLE = 10;
+  const lerp = (a, b, k) => a + (b - a) * k;
+  const clamp01 = k => Math.max(0, Math.min(1, k));
+  const ease = k => k * k * (3 - 2 * k);
+  const EGG_PED = new THREE.Vector3(10.5, 2.4, 1.5);
+  const EGG_PEN = new THREE.Vector3(PEN.x + .4, 1.6, PEN.z - .2);
+  const tmp = new THREE.Vector3();
+
+  function step(time) {
+    const t = time % CYCLE;
+    const a = hero3d;
+    let carry = false, running = false;
+
+    // Người chơi
+    if (t < 1) { a.g.position.x = PICK; a.g.rotation.y = Math.PI / 2; carry = t > .7; }
+    else if (t < 5.5) { const k = (t - 1) / 4.5; a.g.position.x = lerp(PICK, DROP, k); a.g.rotation.y = -Math.PI / 2; carry = true; running = true; }
+    else if (t < 6.6) { a.g.position.x = DROP; a.g.rotation.y = -Math.PI / 2; carry = t < 6; }
+    else { const k = ease(clamp01((t - 6.6) / 3.2)); a.g.position.x = lerp(DROP, PICK, k); a.g.rotation.y = k < 1 ? Math.PI / 2 : Math.PI / 2; running = k > 0 && k < 1; }
+    if (running) runPose(a, time, 11, carry);
+    else { a.legL.rotation.x = a.legR.rotation.x = 0; a.armL.rotation.x = a.armR.rotation.x = carry ? Math.PI : 0; a.g.children[0].position.y = 3; }
+
+    // Trứng vàng: trên bệ -> trên đầu -> bay vào khu nuôi -> nở
+    goldEgg.visible = true;
+    goldEgg.scale.set(1, 1.3, 1);
+    if (t < .7) goldEgg.position.copy(EGG_PED).setY(EGG_PED.y + Math.sin(time * 2) * .12);
+    else if (t < 1) { tmp.set(PICK, 6.4, Z); goldEgg.position.lerpVectors(EGG_PED, tmp, ease((t - .7) / .3)); }
+    else if (t < 6) goldEgg.position.set(a.g.position.x, 6.4, Z);
+    else if (t < 6.6) { const k = (t - 6) / .6; tmp.set(DROP, 6.4, Z); goldEgg.position.lerpVectors(tmp, EGG_PEN, k); goldEgg.position.y += Math.sin(k * Math.PI) * 2.5; }
+    else if (t < 8.6) { goldEgg.position.copy(EGG_PEN); goldEgg.rotation.z = Math.sin(time * 14) * .18 * clamp01((t - 7) / 1); }
+    else if (t < 9) { const s = 1 - (t - 8.6) / .4; goldEgg.scale.set(s, 1.3 * s, s); goldEgg.position.copy(EGG_PEN); }
+    else if (t < 9.6) goldEgg.visible = false;
+    else { const s = ease((t - 9.6) / .4); goldEgg.position.copy(EGG_PED); goldEgg.scale.set(s, 1.3 * s, s); goldEgg.rotation.z = 0; }
+
+    // Pet mới nở: bật lên rồi ngồi yên tới cuối vòng
+    const newPet = pets[0];
+    if (t > 9) { newPet.position.y = .45 + Math.abs(Math.sin((t - 9) * 9)) * .9 * (1 - (t - 9)); }
+    else newPet.position.y = .45;
+
+    // Hổ đuổi theo
+    const tg = tiger;
+    let tRun = false;
+    if (t < 1.3) { tg.g.position.copy(TIGER_HOME); tg.g.rotation.y = Math.PI / 2 + .4; }
+    else if (t < 5.6) {
+      const k = clamp01((t - 1.3) / 4.2);
+      const gap = lerp(6, 3.8, k);
+      const tx = Math.min(TIGER_HOME.x, a.g.position.x + gap);
+      tg.g.position.set(tx, 0, lerp(TIGER_HOME.z, Z, clamp01((t - 1.3) / .8)));
+      tg.g.rotation.y = Math.PI; tRun = true;
+    } else if (t < 6.2) { tg.g.rotation.y = Math.PI; }
+    else if (t < 9.4) {
+      const k = ease((t - 6.2) / 3.2);
+      const from = DROP + 3.8;
+      tg.g.position.set(lerp(from, TIGER_HOME.x, k), 0, lerp(Z, TIGER_HOME.z, k));
+      tg.g.rotation.y = 0; tRun = k < 1;
+    } else { tg.g.position.copy(TIGER_HOME); tg.g.rotation.y = Math.PI / 2 + .4; }
+    tg.legs.forEach((p, i) => p.rotation.z = tRun ? Math.sin(time * 14 + (i % 2) * Math.PI) * .7 : 0);
+    tg.tail.rotation.y = Math.sin(time * 6) * .5;
+
+    // Thú canh khác đứng gác
+    dragon.wL.rotation.x = -.3 - Math.sin(time * 4) * .5; dragon.wR.rotation.x = .3 + Math.sin(time * 4) * .5;
+    dragon.g.position.y = Math.sin(time * 2) * .3 + .3;
+    monster.g.position.y = Math.abs(Math.sin(time * 3)) * .5;
+    monster.pupil.position.x = Math.sin(time * 1.3) * .35;
+    blueEgg.position.y = 2.4 + Math.sin(time * 2 + 1) * .12;
+    redEgg.position.y = 2.4 + Math.sin(time * 2 + 2) * .12;
+
+    // Bạn trên máy chạy bộ, các pet nhún
+    runPose(runner, time, 13, false);
+    beltTex.offset.x = -time * 1.6;
+    pets.forEach((p, i) => { if (i) p.position.y = .45 + Math.abs(Math.sin(time * 3 + i)) * .3; });
+    flag.rotation.y = Math.sin(time * 2) * .15;
+    clouds.forEach((c, i) => c.position.x += .004 * (i + 1));
+    clouds.forEach(c => { if (c.position.x > 45) c.position.x = -45; });
+
+    // Nhãn
+    tmp.set(EGG_PED.x, EGG_PED.y + 2.2, EGG_PED.z);
+    place(tags.pick, tmp, t > .1 && t < 1);
+    tmp.set(DROP, 7.8, Z);
+    place(tags.drop, tmp, t > 5.6 && t < 6.2);
+    tmp.set(EGG_PEN.x, 3.4, EGG_PEN.z);
+    place(tags.pet, tmp, t > 8.9 && t < 9.9);
+  }
+
+  // ---------- Máy quay ----------
+  const look = new THREE.Vector3();
+  let mx = 0, my = 0, cx = 0, cy = 0;
+  hero.addEventListener('pointermove', e => {
+    const r = hero.getBoundingClientRect();
+    mx = (e.clientX - r.left) / r.width - .5; my = (e.clientY - r.top) / r.height - .5;
+  });
+  let portrait = false;
+  function resize() {
+    const w = hero.clientWidth, h = hero.clientHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    portrait = camera.aspect < 1;
+    camera.fov = portrait ? 50 : 36;
+    scene.fog.far = portrait ? 120 : 95;
+    camera.updateProjectionMatrix();
+  }
+  function aimCamera(time) {
+    cx += (mx - cx) * .05; cy += (my - cy) * .05;
+    const sway = reduce ? 0 : Math.sin(time * .15) * 1.5;
+    const w = hero.clientWidth, h = hero.clientHeight;
+    if (portrait) {
+      // Màn dọc: nhìn chéo dọc đường chạy (bãi trứng gần, căn cứ ở xa), chữ ở trên
+      camera.position.set(24 + sway + cx * 3, 17 - cy * 2, 26);
+      look.set(-6, 1, -2);
+      camera.setViewOffset(w, h, 0, -h * .2, w, h);
+    } else {
+      // Màn ngang: chữ bên trái, cảnh dồn sang phải và xuống dưới
+      camera.position.set(-2 + sway + cx * 6, 22 - cy * 3, 44);
+      look.set(-1, 0, 0);
+      camera.setViewOffset(w, h, -w * .15, -h * .17, w, h);
+    }
+    camera.lookAt(look);
+  }
+
+  resize();
+  addEventListener('resize', resize);
+
+  const clock = new THREE.Clock();
+  let visible = true;
+  new IntersectionObserver(es => { visible = es[0].isIntersecting; }).observe(hero);
+  function frame() {
+    requestAnimationFrame(frame);
+    if (!visible) return;
+    const time = reduce ? 3.4 : clock.getElapsedTime();
+    step(time);
+    aimCamera(time);
+    renderer.render(scene, camera);
+  }
+  frame();
+}
+</script>
+<script src="../js/version.js?v=2"></script>
+</body>
+</html>

@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nông Trại 33 Khu — Game Hub</title>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    :root {
+      --bg: #101a12; --panel: #172219; --panel2: #1e2c21; --line: rgba(255,255,255,.08); --line2: rgba(255,255,255,.16);
+      --text: #eef3ea; --muted: #93a596; --accent: #ffcc33; --accent-ink: #2a1d00; --ok: #6ee07a; --bad: #ff6b6b;
+      --soil: #6b4a2e; --soil2: #5a3d25; --grass: #3f7a3a; --grass2: #356a31; --water: #2f6f8f;
+    }
+    body.light-mode {
+      --bg: #f2eee2; --panel: #ffffff; --panel2: #f7f3e8; --line: rgba(0,0,0,.08); --line2: rgba(0,0,0,.16);
+      --text: #1f2a1e; --muted: #66705f; --accent: #e8a800; --accent-ink: #2a1d00;
+      --soil: #a57447; --soil2: #93653b; --grass: #7cbf5e; --grass2: #6cae50; --water: #5fb4d9;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: var(--bg); color: var(--text); min-height: 100vh; -webkit-font-smoothing: antialiased;
+    }
+    button { font: inherit; color: inherit; }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 16px 14px 40px; }
+    .top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-right: 52px; }
+    .brand { margin-right: auto; }
+    .brand h1 { font-size: 22px; letter-spacing: -.01em; }
+    .brand small { display: block; color: var(--muted); font-size: 12.5px; }
+    .back { color: var(--muted); text-decoration: none; font-size: 13px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; }
+    .back:hover { color: var(--text); border-color: var(--line2); }
+    .coins { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line2); border-radius: 999px; padding: 6px 14px 6px 8px; font-weight: 800; font-size: 20px; font-variant-numeric: tabular-nums; }
+    .coin { width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff2a8, #f5b800 55%, #b07800); box-shadow: inset 0 0 0 2px rgba(0,0,0,.15); flex: none; }
+    .coin.sm { width: 14px; height: 14px; display: inline-block; vertical-align: -2px; }
+    .btn { border: 1px solid var(--line2); background: var(--panel); padding: 9px 14px; border-radius: 12px; cursor: pointer; font-weight: 700; font-size: 14px; }
+    .btn:hover:not(:disabled) { border-color: var(--muted); }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+    .btn.small { padding: 6px 10px; font-size: 13px; border-radius: 10px; }
+    .btn.danger { color: var(--bad); }
+
+    .bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 14px 0 10px; }
+    .zone-title { font-size: 18px; font-weight: 800; margin-right: auto; }
+    .zone-title span { color: var(--muted); font-weight: 600; font-size: 14px; margin-left: 6px; }
+    .toggle { display: flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--muted); cursor: pointer; user-select: none; }
+    .toggle input { width: 16px; height: 16px; accent-color: var(--accent); }
+
+    .main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+    @media (max-width: 880px) { .main { grid-template-columns: 1fr; } }
+
+    .field { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 10px; }
+    @media (max-width: 520px) { .field { grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 6px; } }
+    .tile { position: relative; aspect-ratio: 1; border-radius: 12px; cursor: pointer; border: 2px solid transparent; overflow: hidden; transition: transform .08s; padding: 0; }
+    .tile:active { transform: scale(.96); }
+    .tile.empty { background: repeating-linear-gradient(0deg, var(--soil) 0 10px, var(--soil2) 10px 12px); opacity: .55; }
+    .tile.empty:hover { opacity: .85; }
+    .tile.empty .plus { position: absolute; inset: 0; display: grid; place-items: center; font-size: 28px; font-weight: 300; color: rgba(255,255,255,.7); }
+    .tile.soil { background: repeating-linear-gradient(0deg, var(--soil) 0 10px, var(--soil2) 10px 12px); }
+    .tile.grass { background: radial-gradient(circle at 30% 30%, var(--grass), var(--grass2)); }
+    .tile.water { background: radial-gradient(circle at 40% 30%, #7cc7e8, var(--water)); }
+    .tile.sel { border-color: var(--accent); }
+    .tile.ready { animation: pulse 1.2s ease-in-out infinite; }
+    @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(255,204,51,.0); } 50% { box-shadow: 0 0 0 4px rgba(255,204,51,.55); } }
+    .tile svg { width: 100%; height: 100%; display: block; }
+    .tile .prog { position: absolute; left: 8%; right: 8%; bottom: 6%; height: 5px; border-radius: 3px; background: rgba(0,0,0,.35); overflow: hidden; }
+    .tile .prog i { display: block; height: 100%; background: var(--ok); }
+    .tile .badge { position: absolute; top: 5%; right: 5%; background: var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 800; padding: 2px 6px; border-radius: 999px; animation: bob 1s ease-in-out infinite; white-space: nowrap; }
+    @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+    .tile .cnt { position: absolute; left: 6%; top: 5%; background: rgba(0,0,0,.55); color: #fff; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 999px; }
+    .floater { position: absolute; left: 50%; top: 40%; transform: translateX(-50%); font-weight: 900; font-size: 15px; color: #fff6c2; text-shadow: 0 1px 3px rgba(0,0,0,.8); pointer-events: none; animation: rise .9s ease-out forwards; white-space: nowrap; }
+    @keyframes rise { from { opacity: 1; transform: translate(-50%, 0); } to { opacity: 0; transform: translate(-50%, -40px); } }
+
+    .side { display: flex; flex-direction: column; gap: 12px; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px; }
+    .card h3 { font-size: 15px; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+    .card h3 small { color: var(--muted); font-weight: 500; font-size: 12.5px; margin-left: auto; }
+    .shop { display: flex; flex-direction: column; gap: 6px; }
+    .row { display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center; padding: 6px; border-radius: 12px; background: var(--panel2); }
+    .row .ic { width: 44px; height: 44px; border-radius: 10px; overflow: hidden; }
+    .row .ic svg { width: 100%; height: 100%; display: block; }
+    .row b { font-size: 14px; display: block; }
+    .row .meta { font-size: 12px; color: var(--muted); line-height: 1.35; }
+    .row .price { font-weight: 800; font-size: 13px; font-variant-numeric: tabular-nums; }
+    .row .price.no { color: var(--bad); }
+
+    .detail { display: grid; grid-template-columns: 90px 1fr; gap: 12px; align-items: start; }
+    .detail .ic { width: 90px; height: 90px; border-radius: 14px; overflow: hidden; }
+    .detail .ic svg { width: 100%; height: 100%; display: block; }
+    .detail p { font-size: 13.5px; color: var(--muted); margin: 3px 0; }
+    .detail p b { color: var(--text); }
+    .detail .acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+
+    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: grid; place-items: center; z-index: 50; padding: 14px; }
+    .modal { background: var(--panel); border: 1px solid var(--line2); border-radius: 18px; padding: 16px; width: min(720px, 100%); max-height: 88vh; overflow-y: auto; }
+    .modal h2 { font-size: 19px; margin-bottom: 12px; display: flex; align-items: center; }
+    .modal h2 .btn { margin-left: auto; }
+    .zones { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+    .zcard { text-align: left; border: 2px solid var(--line); background: var(--panel2); border-radius: 14px; padding: 12px; cursor: pointer; }
+    .zcard:hover { border-color: var(--line2); }
+    .zcard.cur { border-color: var(--accent); }
+    .zcard.secret { border-style: dashed; border-color: #9c6bff; background: linear-gradient(135deg, rgba(124,77,255,.18), rgba(0,0,0,.1)); }
+    .zcard.secret.cur { border-style: solid; border-color: var(--accent); }
+    .zcard b { font-size: 16px; display: block; }
+    .zcard .s { color: var(--muted); font-size: 13px; display: block; margin-top: 2px; }
+    .zcard .r { font-size: 12.5px; margin-top: 8px; display: block; }
+    .zcard .ready { color: var(--ok); font-weight: 700; }
+    .kho-row { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 8px 4px; border-bottom: 1px solid var(--line); font-size: 14px; }
+    .kho-row .q { color: var(--muted); font-variant-numeric: tabular-nums; }
+    .empty-note { color: var(--muted); font-size: 14px; padding: 10px 0; }
+    .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #222b22; color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 14px; font-weight: 600; z-index: 60; box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+    details.help { margin-top: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; font-size: 14px; }
+    details.help summary { cursor: pointer; font-weight: 700; }
+    details.help ul { margin: 8px 0 0 18px; color: var(--muted); line-height: 1.6; }
+    .turbo-on { color: var(--accent); font-weight: 700; display: flex; gap: 8px; align-items: center; }
+    .foot { margin-top: 18px; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; color: var(--muted); font-size: 12.5px; align-items: center; }
+  </style>
+  <script src="../js/theme.js"></script>
+  <script src="../js/analytics.js"></script>
+  <script src="../js/admin.js?v=1"></script>
+</head>
+<body>
+  <button id="themeToggle" onclick="toggleMode()"></button>
+  <div id="root"></div>
+
+  <script type="text/babel">
+const { useState, useEffect, useRef } = React;
+
+const SAVE_KEY = 'gamehub_save_nong-trai';
+const SLOTS = 20;          // số ô mỗi khu
+const EGG_T = 10;          // con vật đẻ trứng: 10 giây một quả
+const HONEY_T = 30;        // ong: 30 giây thu mật
+const BEE_PRICE = 2000;
+const HIVE_MAX = 20;       // tối đa 20 con ong một tổ
+const HORSE_GROW = 30;     // ngựa lớn sau 30 giây thì bán được
+const HORSE_SELL = 1.2;    // ngựa bán giá gấp 1.2 lần
+// Admin (mật khẩu chung, nút chìa khóa góc phải): cây mọc nhanh hơn 2500 lần, thu nhập x120
+const TURBO_SPEED = 2500, TURBO_MUL = 120;
+let TURBO = GameAdmin.isOn();  // đặt lại theo GameAdmin mỗi lần vẽ
+GameAdmin.place({ bottom: '14px', left: '14px' });
+GameAdmin.setInfo(`Cây và con vật nhanh hơn ${TURBO_SPEED} lần, thu nhập x${TURBO_MUL}. Mở khu bí ẩn 28 đến 33.`);
+function dur(it) { return it.t * 1000 / (TURBO ? TURBO_SPEED : 1); }
+function mul() { return TURBO ? TURBO_MUL : 1; }
+function tsec(it) { const x = dur(it) / 1000; return x >= 1 ? String(Math.round(x * 10) / 10) : String(Math.round(x * 100) / 100); }
+
+const G = '#4caf50', DG = '#2e7d32';
+
+// kind: crop (trồng, thu 1/10 giá đất), egg (đẻ trứng), milk (sữa), horse (nuôi lớn rồi bán), hive (tổ ong), bee (ong)
+const ZONES = [
+  { name: 'Khu 1', sub: 'Cánh đồng', items: [
+    { id: 'lua-mi', name: 'Lúa mì', price: 10, kind: 'crop', t: 3, look: { s: 'grain', c1: '#f2c84b' } },
+    { id: 'ca-chua', name: 'Cà chua', price: 300, kind: 'crop', t: 6, look: { s: 'bush', c1: '#e53935' } },
+    { id: 'bi-ngo', name: 'Bí ngô', price: 500, kind: 'crop', t: 8, look: { s: 'big', c1: '#f57c00', c2: '#c25e00' } },
+    { id: 'dua-hau', name: 'Dưa hấu', price: 400, kind: 'crop', t: 7, look: { s: 'big', c1: '#2e7d32', c2: '#a5d66f' } },
+    { id: 'ga', name: 'Gà', price: 50, kind: 'egg', prod: 'Trứng gà', look: { s: 'bird', c1: '#fafafa', c2: '#e53935' } },
+    { id: 'vit', name: 'Vịt', price: 60, kind: 'egg', prod: 'Trứng vịt', look: { s: 'bird', c1: '#fff3b0', c2: '#ff9800', flat: 1 } },
+  ]},
+  { name: 'Khu 2', sub: 'Vườn quê', items: [
+    { id: 'ca-tim', name: 'Cà tím', price: 750, kind: 'crop', t: 9, look: { s: 'bush', c1: '#6a1b9a', long: 1 } },
+    { id: 'na', name: 'Na', price: 450, kind: 'crop', t: 9, look: { s: 'tree', c1: '#9ccc65', r: 1.2 } },
+    { id: 'khoai-tay', name: 'Khoai tây', price: 755, kind: 'crop', t: 10, look: { s: 'root', c1: '#c8a165' } },
+    { id: 'hat-de', name: 'Hạt dẻ', price: 600, kind: 'crop', t: 9, look: { s: 'tree', c1: '#7b4a26' } },
+    { id: 'ngua', name: 'Ngựa', price: 150, kind: 'horse', look: { s: 'quad', c1: '#8d5a34', c2: '#3e2415', mane: 1 } },
+    { id: 'bi-do', name: 'Bí đỏ', price: 1500, kind: 'crop', t: 12, look: { s: 'big', c1: '#e65100', c2: '#b33f00' } },
+    { id: 'mang-cut', name: 'Măng cụt', price: 500, kind: 'crop', t: 9, look: { s: 'tree', c1: '#5b1f4a' } },
+    { id: 'nam-rom', name: 'Nấm rơm', price: 460, kind: 'crop', t: 8, look: { s: 'mush', c1: '#8a7a6a' } },
+  ]},
+  { name: 'Khu 3', sub: 'Đồi cây ăn trái', items: [
+    { id: 'ca-phe', name: 'Cà phê', price: 650, kind: 'crop', t: 12, look: { s: 'bush', c1: '#b71c1c', r: .6 } },
+    { id: 'tao', name: 'Cây táo', price: 1000, kind: 'crop', prod: 'Táo', t: 12, look: { s: 'tree', c1: '#e53935' } },
+    { id: 'xoai', name: 'Cây xoài', price: 3000, kind: 'crop', prod: 'Xoài', t: 14, look: { s: 'tree', c1: '#ffc107', oval: 1 } },
+    { id: 'cam', name: 'Cam', price: 6000, kind: 'crop', t: 16, look: { s: 'tree', c1: '#fb8c00' } },
+    { id: 'hoa', name: 'Hoa', price: 12000, kind: 'crop', t: 18, look: { s: 'flower', c1: '#f06292', c2: '#ffeb3b', n: 3 } },
+    { id: 'ngong', name: 'Ngỗng', price: 120, kind: 'egg', prod: 'Trứng ngỗng', look: { s: 'bird', c1: '#eceff1', c2: '#ff9800', neck: .5, flat: 1 } },
+    { id: 'dua-leo', name: 'Dưa leo', price: 5000, kind: 'crop', t: 15, look: { s: 'vine', c1: '#43a047', rx: 4, ry: 12 } },
+  ]},
+  { name: 'Khu 4', sub: 'Trang trại lớn', items: [
+    { id: 'ca-rot', name: 'Cà rốt', price: 800000, kind: 'crop', t: 18, look: { s: 'root', c1: '#ff7a1a', carrot: 1 } },
+    { id: 'sau-rieng', name: 'Sầu riêng', price: 360000, kind: 'crop', t: 18, look: { s: 'tree', c1: '#8bc34a', r: 1.3, spiky: 1 } },
+    { id: 'muop', name: 'Mướp', price: 700000, kind: 'crop', t: 18, look: { s: 'vine', c1: '#7cb342', rx: 4, ry: 15 } },
+    { id: 'dau', name: 'Dâu', price: 500000, kind: 'crop', t: 16, look: { s: 'bush', c1: '#e91e63', r: .75 } },
+    { id: 'bap-cai', name: 'Bắp cải', price: 750000, kind: 'crop', t: 18, look: { s: 'cabbage', c1: '#9ccc65', c2: '#c5e1a5' } },
+    { id: 'buoi', name: 'Bưởi', price: 650000, kind: 'crop', t: 18, look: { s: 'tree', c1: '#d4e157', r: 1.3 } },
+    { id: 'da-dieu', name: 'Đà điểu', price: 500000, kind: 'egg', prod: 'Trứng đà điểu', look: { s: 'bird', c1: '#3b3b3b', c2: '#f2c6a0', neck: 1 } },
+    { id: 'nho', name: 'Nho', price: 570000, kind: 'crop', t: 17, look: { s: 'vine', c1: '#7b1fa2', grape: 1 } },
+    { id: 'quyt', name: 'Quýt', price: 600000, kind: 'crop', t: 17, look: { s: 'tree', c1: '#ff9800', r: .8 } },
+  ]},
+  { name: 'Khu 5', sub: 'Thung lũng', items: [
+    { id: 'ot', name: 'Ớt', price: 1e6, kind: 'crop', t: 20, look: { s: 'bush', c1: '#d50000', long: 1, thin: 1 } },
+    { id: 'den', name: 'Dền', price: 2e6, kind: 'crop', t: 22, look: { s: 'leafy', c1: '#ad1457', c2: '#7cb342' } },
+    { id: 'cuc-mai', name: 'Cúc mai', price: 5e6, kind: 'crop', t: 25, look: { s: 'flower', c1: '#ffd600', c2: '#ff8f00', n: 3, small: 1 } },
+    { id: 'gia-do', name: 'Giá đỗ', price: 3e6, kind: 'crop', t: 22, look: { s: 'sprout', c1: '#fffde7', c2: '#cddc39' } },
+    { id: 'cu-san', name: 'Củ sắn', price: 2.5e6, kind: 'crop', t: 22, look: { s: 'root', c1: '#8d6e63' } },
+    { id: 'nhan-sam', name: 'Nhân sâm', price: 4e6, kind: 'crop', t: 24, look: { s: 'root', c1: '#f3e0b5', carrot: 1 } },
+    { id: 'bo-sua', name: 'Bò sữa', price: 750000, kind: 'milk', prod: 'Sữa bò', look: { s: 'quad', c1: '#fafafa', c2: '#212121', spots: 1 } },
+    { id: 'huong-duong', name: 'Hoa hướng dương', price: 4.5e6, kind: 'crop', t: 24, look: { s: 'flower', c1: '#ffc400', c2: '#5d4037', n: 1, big: 1 } },
+    { id: 'sashimi', name: 'Sashimi', price: 3.5e6, kind: 'crop', prod: 'Cá sashimi', t: 22, look: { s: 'pond', c1: '#ff8a65' } },
+  ]},
+  { name: 'Khu 6', sub: 'Đảo nhiệt đới', items: [
+    { id: 'chanh-day', name: 'Chanh dây', price: 6.5e6, kind: 'crop', t: 25, look: { s: 'vine', c1: '#6a1b9a', rx: 8, ry: 8 } },
+    { id: 'tieu', name: 'Tiêu', price: 150e6, kind: 'crop', t: 35, look: { s: 'vine', c1: '#263238', grape: 1, tiny: 1 } },
+    { id: 'toi', name: 'Tỏi', price: 100e6, kind: 'crop', t: 32, look: { s: 'root', c1: '#f5f5f5' } },
+    { id: 'hanh', name: 'Hành', price: 200e6, kind: 'crop', t: 36, look: { s: 'root', c1: '#ce93d8', tall: 1 } },
+    { id: 'ngo-ri', name: 'Ngò rí', price: 20e6, kind: 'crop', t: 28, look: { s: 'leafy', c1: '#66bb6a', c2: '#43a047', fine: 1 } },
+    { id: 'mang', name: 'Măng', price: 10e6, kind: 'crop', t: 26, look: { s: 'shoot', c1: '#c0a060', c2: '#8d7440' } },
+    { id: 'dua', name: 'Dừa', price: 7e6, kind: 'crop', t: 25, look: { s: 'palm', c1: '#6d4c41' } },
+    { id: 'sung', name: 'Sung', price: 15e6, kind: 'crop', t: 28, look: { s: 'tree', c1: '#c2185b', r: .7 } },
+    { id: 'dua-luoi', name: 'Dưa lưới', price: 7.5e6, kind: 'crop', t: 25, look: { s: 'big', c1: '#dce775', c2: '#9e9d24', net: 1 } },
+    { id: 'to-ong', name: 'Tổ ong', price: 200000, kind: 'hive', look: { s: 'hive', c1: '#ffb300' } },
+    { id: 'ong', name: 'Ong', price: BEE_PRICE, kind: 'bee', look: { s: 'bee' } },
+  ]},
+  { name: 'Khu 7', sub: 'Vùng huyền bí', items: [
+    { id: 'khung-long', name: 'Khủng long', price: 300e6, kind: 'egg', prod: 'Trứng khủng long', look: { s: 'dino', c1: '#558b2f', c2: '#f9a825' } },
+    { id: 'rong', name: 'Rồng', price: 1.5e12, kind: 'egg', prod: 'Trứng rồng', look: { s: 'dino', c1: '#c62828', c2: '#ffb300', wings: 1 } },
+    { id: 'bong-dem', name: 'Cây bóng đêm', price: 1.5e9, kind: 'crop', prod: 'Quả bóng đêm', t: 40, look: { s: 'tree', c1: '#b388ff', leaf: '#311b92', glow: '#7c4dff' } },
+    { id: 'anh-sang', name: 'Rau ánh sáng', price: 2.5e9, kind: 'crop', t: 42, look: { s: 'leafy', c1: '#fff59d', c2: '#e6ee9c', glow: '#ffff8d' } },
+    { id: 'qua-dragon', name: 'Quả dragon', price: 3.6e9, kind: 'crop', t: 44, look: { s: 'vine', c1: '#e91e63', rx: 8, ry: 10, glow: '#ff4081' } },
+    { id: 'hoang-kim', name: 'Rau hoàng kim', price: 20e9, kind: 'crop', t: 50, look: { s: 'leafy', c1: '#ffd54f', c2: '#ffb300', glow: '#ffd740' } },
+    { id: 'hac-am', name: 'Củ hắc ám', price: 100e9, kind: 'crop', t: 60, look: { s: 'root', c1: '#212121', leaf: '#4a148c', glow: '#6a1b9a' } },
+    { id: 'bat-tu', name: 'Củ bất tử', price: 15e9, kind: 'crop', t: 50, look: { s: 'root', c1: '#4dd0e1', glow: '#18ffff' } },
+    { id: 'vu-tru', name: 'Quả vũ trụ', price: 1e9, kind: 'crop', t: 40, look: { s: 'tree', c1: '#82b1ff', leaf: '#1a237e', glow: '#448aff', stars: 1 } },
+    { id: 'truong-sinh', name: 'Quả trường sinh', price: 250e9, kind: 'crop', t: 70, look: { s: 'tree', c1: '#ffd700', leaf: '#00695c', glow: '#ffe57f' } },
+    { id: 'pha-le', name: 'Rau pha lê', price: 500e6, kind: 'crop', t: 38, look: { s: 'leafy', c1: '#b2ebf2', c2: '#80deea', glow: '#84ffff' } },
+  ]},
+  // Khu 8-12: 40 trái sức mạnh, giá 4.5T đến 3Qa xếp theo sức mạnh tăng dần
+  { name: 'Khu 8', sub: 'Bến cảng trái sức mạnh', items: [
+    { id: 'trai-ten-lua', name: 'Trái Tên Lửa', price: 4.5e12, kind: 'crop', t: 75, look: { s: 'power', c1: '#ef5350', c2: '#ffcc80', glow: '#ff8a65' } },
+    { id: 'trai-xoay', name: 'Trái Xoáy', price: 5.3e12, kind: 'crop', t: 77, look: { s: 'power', c1: '#4fc3f7', c2: '#e1f5fe', glow: '#81d4fa' } },
+    { id: 'trai-luoi-kiem', name: 'Trái Lưỡi Kiếm', price: 6.3e12, kind: 'crop', t: 79, look: { s: 'power', c1: '#90a4ae', c2: '#eceff1', glow: '#cfd8dc' } },
+    { id: 'trai-lo-xo', name: 'Trái Lò Xo', price: 7.4e12, kind: 'crop', t: 81, look: { s: 'power', c1: '#aed581', c2: '#f1f8e9', glow: '#c5e1a5' } },
+    { id: 'trai-bom', name: 'Trái Bom', price: 8.8e12, kind: 'crop', t: 83, look: { s: 'power', c1: '#ff7043', c2: '#3e2723', glow: '#ffab91' } },
+    { id: 'trai-khoi', name: 'Trái Khói', price: 10e12, kind: 'crop', t: 85, look: { s: 'power', c1: '#b0bec5', c2: '#eceff1', glow: '#cfd8dc' } },
+    { id: 'trai-gai', name: 'Trái Gai', price: 12e12, kind: 'crop', t: 87, look: { s: 'power', c1: '#8d6e63', c2: '#d7ccc8', glow: '#bcaaa4' } },
+    { id: 'trai-mong-vuot', name: 'Trái Móng Vuốt', price: 14e12, kind: 'crop', t: 89, look: { s: 'power', c1: '#f48fb1', c2: '#fce4ec', glow: '#f8bbd0' } },
+  ]},
+  { name: 'Khu 9', sub: 'Đảo sa mạc', items: [
+    { id: 'trai-lua', name: 'Trái Lửa', price: 17e12, kind: 'crop', t: 91, look: { s: 'power', c1: '#ff5722', c2: '#ffeb3b', glow: '#ff9100' } },
+    { id: 'trai-dai-bang', name: 'Trái Đại Bàng', price: 20e12, kind: 'crop', t: 93, look: { s: 'power', c1: '#a1887f', c2: '#fff8e1', glow: '#ffd180' } },
+    { id: 'trai-bang', name: 'Trái Băng', price: 24e12, kind: 'crop', t: 95, look: { s: 'power', c1: '#80deea', c2: '#ffffff', glow: '#84ffff' } },
+    { id: 'trai-cat', name: 'Trái Cát', price: 28e12, kind: 'crop', t: 97, look: { s: 'power', c1: '#e6c17a', c2: '#fff3e0', glow: '#ffe0b2' } },
+    { id: 'trai-bong-toi', name: 'Trái Bóng Tối', price: 33e12, kind: 'crop', t: 99, look: { s: 'power', c1: '#4a148c', c2: '#b388ff', glow: '#7c4dff' } },
+    { id: 'trai-kim-cuong', name: 'Trái Kim Cương', price: 39e12, kind: 'crop', t: 101, look: { s: 'power', c1: '#b2ebf2', c2: '#ffffff', glow: '#e0f7fa' } },
+    { id: 'trai-anh-sang', name: 'Trái Ánh Sáng', price: 46e12, kind: 'crop', t: 103, look: { s: 'power', c1: '#fff176', c2: '#ffffff', glow: '#ffff8d' } },
+    { id: 'trai-cao-su', name: 'Trái Cao Su', price: 55e12, kind: 'crop', t: 105, look: { s: 'power', c1: '#ba68c8', c2: '#f3e5f5', glow: '#e1bee7' } },
+  ]},
+  { name: 'Khu 10', sub: 'Đảo băng lửa', items: [
+    { id: 'trai-rao-chan', name: 'Trái Rào Chắn', price: 65e12, kind: 'crop', t: 107, look: { s: 'power', c1: '#7986cb', c2: '#e8eaf6', glow: '#8c9eff' } },
+    { id: 'trai-sang-tao', name: 'Trái Sáng Tạo', price: 77e12, kind: 'crop', t: 109, look: { s: 'power', c1: '#ffd54f', c2: '#e3f2fd', glow: '#ffe57f' } },
+    { id: 'trai-dung-nham', name: 'Trái Dung Nham', price: 90e12, kind: 'crop', t: 111, look: { s: 'power', c1: '#d84315', c2: '#ffab00', glow: '#ff6d00' } },
+    { id: 'trai-dong-dat', name: 'Trái Động Đất', price: 110e12, kind: 'crop', t: 113, look: { s: 'power', c1: '#eeeeee', c2: '#5c6bc0', glow: '#c5cae9' } },
+    { id: 'trai-tinh-yeu', name: 'Trái Tình Yêu', price: 130e12, kind: 'crop', t: 115, look: { s: 'power', c1: '#f06292', c2: '#ffffff', glow: '#ff80ab' } },
+    { id: 'trai-nhen', name: 'Trái Nhện', price: 150e12, kind: 'crop', t: 117, look: { s: 'power', c1: '#424242', c2: '#e0e0e0', glow: '#9e9e9e' } },
+    { id: 'trai-am-thanh', name: 'Trái Âm Thanh', price: 180e12, kind: 'crop', t: 119, look: { s: 'power', c1: '#26a69a', c2: '#e0f2f1', glow: '#64ffda' } },
+    { id: 'trai-phuong-hoang', name: 'Trái Phượng Hoàng', price: 210e12, kind: 'crop', t: 121, look: { s: 'power', c1: '#29b6f6', c2: '#ffd54f', glow: '#40c4ff' } },
+  ]},
+  { name: 'Khu 11', sub: 'Biển bão tố', items: [
+    { id: 'trai-cong-khong-gian', name: 'Trái Cổng Không Gian', price: 250e12, kind: 'crop', t: 123, look: { s: 'power', c1: '#5e35b1', c2: '#80d8ff', glow: '#b388ff' } },
+    { id: 'trai-sam-set', name: 'Trái Sấm Sét', price: 290e12, kind: 'crop', t: 125, look: { s: 'power', c1: '#1e88e5', c2: '#ffff00', glow: '#448aff' } },
+    { id: 'trai-ap-luc', name: 'Trái Áp Lực', price: 340e12, kind: 'crop', t: 127, look: { s: 'power', c1: '#6a1b9a', c2: '#ff80ab', glow: '#ea80fc' } },
+    { id: 'trai-bao-tuyet', name: 'Trái Bão Tuyết', price: 410e12, kind: 'crop', t: 129, look: { s: 'power', c1: '#e3f2fd', c2: '#64b5f6', glow: '#82b1ff' } },
+    { id: 'trai-trong-luc', name: 'Trái Trọng Lực', price: 480e12, kind: 'crop', t: 131, look: { s: 'power', c1: '#311b92', c2: '#d1c4e9', glow: '#651fff' } },
+    { id: 'trai-voi-ma-mut', name: 'Trái Voi Ma Mút', price: 570e12, kind: 'crop', t: 133, look: { s: 'power', c1: '#795548', c2: '#ffe0b2', glow: '#bcaaa4' } },
+    { id: 'trai-khung-long-bao-chua', name: 'Trái Khủng Long Bạo Chúa', price: 670e12, kind: 'crop', t: 135, look: { s: 'power', c1: '#2e7d32', c2: '#c6ff00', glow: '#76ff03' } },
+    { id: 'trai-bot-deo', name: 'Trái Bột Dẻo', price: 790e12, kind: 'crop', t: 137, look: { s: 'power', c1: '#ffe0b2', c2: '#ff8a65', glow: '#ffd180' } },
+  ]},
+  { name: 'Khu 12', sub: 'Đảo huyền thoại', items: [
+    { id: 'trai-hac-anh', name: 'Trái Hắc Ảnh', price: 930e12, kind: 'crop', t: 139, look: { s: 'power', c1: '#212121', c2: '#7c4dff', glow: '#651fff' } },
+    { id: 'trai-noc-doc', name: 'Trái Nọc Độc', price: 1100e12, kind: 'crop', t: 141, look: { s: 'power', c1: '#7b1fa2', c2: '#76ff03', glow: '#b2ff59' } },
+    { id: 'trai-dieu-khien', name: 'Trái Điều Khiển', price: 1300e12, kind: 'crop', t: 143, look: { s: 'power', c1: '#00897b', c2: '#ffffff', glow: '#1de9b6' } },
+    { id: 'trai-khi-ga', name: 'Trái Khí Ga', price: 1500e12, kind: 'crop', t: 145, look: { s: 'power', c1: '#9ccc65', c2: '#ffee58', glow: '#c6ff00' } },
+    { id: 'trai-nguoi-tuyet', name: 'Trái Người Tuyết', price: 1800e12, kind: 'crop', t: 147, look: { s: 'power', c1: '#e1f5fe', c2: '#4fc3f7', glow: '#b3e5fc' } },
+    { id: 'trai-ho', name: 'Trái Hổ', price: 2100e12, kind: 'crop', t: 149, look: { s: 'power', c1: '#ff9800', c2: '#212121', glow: '#ffab40' } },
+    { id: 'trai-cao-chin-duoi', name: 'Trái Cáo Chín Đuôi', price: 2500e12, kind: 'crop', t: 151, look: { s: 'power', c1: '#3949ab', c2: '#ffffff', glow: '#8c9eff' } },
+    { id: 'trai-rong', name: 'Trái Rồng', price: 3000e12, kind: 'crop', t: 153, look: { s: 'power', c1: '#c62828', c2: '#ffb300', glow: '#ff1744' } },
+  ]},
+  // Khu 13-17: 40 quả thú (thú tự nghĩ ra), giá 450Qa đến 500Sp xếp theo độ hiếm và sức mạnh
+  { name: 'Khu 13', sub: 'Vườn thú quả · Thường', items: [
+    { id: 'thu-mam-nhi', name: 'Quả Mầm Nhí', price: 450e15, kind: 'crop', t: 155, look: { s: 'critter', c1: '#9ccc65', c2: '#f48fb1', glow: '#ccff90', ear: 'leaf' } },
+    { id: 'thu-bot-bien', name: 'Quả Bọt Biển', price: 770e15, kind: 'crop', t: 158, look: { s: 'critter', c1: '#4fc3f7', c2: '#e1f5fe', glow: '#80d8ff', ear: 'fin' } },
+    { id: 'thu-lua-con', name: 'Quả Lửa Con', price: 1.3e18, kind: 'crop', t: 161, look: { s: 'critter', c1: '#ff8a65', c2: '#ffeb3b', glow: '#ff9e80', ear: 'flame' } },
+    { id: 'thu-soc-da', name: 'Quả Sóc Đá', price: 2.2e18, kind: 'crop', t: 164, look: { s: 'critter', c1: '#a1887f', c2: '#d7ccc8', glow: '#bcaaa4', ear: 'round' } },
+    { id: 'thu-meo-may', name: 'Quả Mèo Mây', price: 3.8e18, kind: 'crop', t: 167, look: { s: 'critter', c1: '#eceff1', c2: '#90caf9', glow: '#e3f2fd', ear: 'point' } },
+    { id: 'thu-canh-cam', name: 'Quả Cánh Cam', price: 6.5e18, kind: 'crop', t: 170, look: { s: 'critter', c1: '#e57373', c2: '#212121', glow: '#ff8a80', ear: 'antenna' } },
+    { id: 'thu-nam-lun', name: 'Quả Nấm Lùn', price: 11e18, kind: 'crop', t: 173, look: { s: 'critter', c1: '#ce93d8', c2: '#fff59d', glow: '#ea80fc', ear: 'spike' } },
+    { id: 'thu-tia-nho', name: 'Quả Tia Nhỏ', price: 19e18, kind: 'crop', t: 176, look: { s: 'critter', c1: '#7986cb', c2: '#fff176', glow: '#8c9eff', ear: 'antenna' } },
+  ]},
+  { name: 'Khu 14', sub: 'Rừng thú quả · Hiếm', items: [
+    { id: 'thu-tho-bang', name: 'Quả Thỏ Băng', price: 32e18, kind: 'crop', t: 179, look: { s: 'critter', c1: '#b3e5fc', c2: '#ffffff', glow: '#84ffff', ear: 'long' } },
+    { id: 'thu-cao-gio', name: 'Quả Cáo Gió', price: 55e18, kind: 'crop', t: 182, look: { s: 'critter', c1: '#ffcc80', c2: '#ffffff', glow: '#ffe0b2', ear: 'point' } },
+    { id: 'thu-rua-reu', name: 'Quả Rùa Rêu', price: 94e18, kind: 'crop', t: 185, look: { s: 'critter', c1: '#81c784', c2: '#a1887f', glow: '#b9f6ca', ear: 'round' } },
+    { id: 'thu-cu-dem', name: 'Quả Cú Đêm', price: 160e18, kind: 'crop', t: 188, look: { s: 'critter', c1: '#5c6bc0', c2: '#ffd54f', glow: '#8c9eff', ear: 'horn2' } },
+    { id: 'thu-gau-mat', name: 'Quả Gấu Mật', price: 270e18, kind: 'crop', t: 191, look: { s: 'critter', c1: '#ffb74d', c2: '#fff3e0', glow: '#ffd180', ear: 'round' } },
+    { id: 'thu-sua-dien', name: 'Quả Sứa Điện', price: 470e18, kind: 'crop', t: 194, look: { s: 'critter', c1: '#b39ddb', c2: '#fff59d', glow: '#b388ff', ear: 'antenna' } },
+    { id: 'thu-nhim-gai', name: 'Quả Nhím Gai', price: 800e18, kind: 'crop', t: 197, look: { s: 'critter', c1: '#8d6e63', c2: '#ffccbc', glow: '#bcaaa4', ear: 'spike' } },
+    { id: 'thu-ca-vang-bay', name: 'Quả Cá Vàng Bay', price: 1.4e21, kind: 'crop', t: 200, look: { s: 'critter', c1: '#ffd54f', c2: '#ff7043', glow: '#ffe57f', ear: 'fin' } },
+  ]},
+  { name: 'Khu 15', sub: 'Núi thú quả · Sử thi', items: [
+    { id: 'thu-su-tu-lua', name: 'Quả Sư Tử Lửa', price: 2.3e21, kind: 'crop', t: 203, look: { s: 'critter', c1: '#ff7043', c2: '#ffeb3b', glow: '#ff6e40', ear: 'flame' } },
+    { id: 'thu-huou-sao', name: 'Quả Hươu Sao', price: 3.9e21, kind: 'crop', t: 206, look: { s: 'critter', c1: '#f8bbd0', c2: '#ffffff', glow: '#ff80ab', ear: 'horn2', stars: 1 } },
+    { id: 'thu-meo-sam', name: 'Quả Mèo Sấm', price: 6.7e21, kind: 'crop', t: 209, look: { s: 'critter', c1: '#4dd0e1', c2: '#ffffff', glow: '#18ffff', ear: 'point' } },
+    { id: 'thu-ho-tuyet', name: 'Quả Hổ Tuyết', price: 11e21, kind: 'crop', t: 212, look: { s: 'critter', c1: '#e0f7fa', c2: '#546e7a', glow: '#b2ebf2', ear: 'round' } },
+    { id: 'thu-chon-la', name: 'Quả Chồn Lá', price: 20e21, kind: 'crop', t: 215, look: { s: 'critter', c1: '#aed581', c2: '#fff9c4', glow: '#ccff90', ear: 'long' } },
+    { id: 'thu-doi-tim', name: 'Quả Dơi Tím', price: 33e21, kind: 'crop', t: 218, look: { s: 'critter', c1: '#9575cd', c2: '#f8bbd0', glow: '#b388ff', ear: 'wing' } },
+    { id: 'thu-cua-pha-le', name: 'Quả Cua Pha Lê', price: 57e21, kind: 'crop', t: 221, look: { s: 'critter', c1: '#80cbc4', c2: '#ffffff', glow: '#a7ffeb', ear: 'antenna' } },
+    { id: 'thu-ky-lan-nho', name: 'Quả Kỳ Lân Nhỏ', price: 97e21, kind: 'crop', t: 224, look: { s: 'critter', c1: '#fff59d', c2: '#f48fb1', glow: '#ffff8d', ear: 'horn', stars: 1 } },
+  ]},
+  { name: 'Khu 16', sub: 'Biển thú quả · Huyền thoại', items: [
+    { id: 'thu-soi-trang', name: 'Quả Sói Trăng', price: 170e21, kind: 'crop', t: 227, look: { s: 'critter', c1: '#90a4ae', c2: '#fff9c4', glow: '#cfd8dc', ear: 'point', stars: 1 } },
+    { id: 'thu-rong-nuoc', name: 'Quả Rồng Nước', price: 280e21, kind: 'crop', t: 230, look: { s: 'critter', c1: '#29b6f6', c2: '#e1f5fe', glow: '#40c4ff', ear: 'fin' } },
+    { id: 'thu-dai-bang-lua', name: 'Quả Đại Bàng Lửa', price: 480e21, kind: 'crop', t: 233, look: { s: 'critter', c1: '#ff5722', c2: '#ffd54f', glow: '#ff3d00', ear: 'flame' } },
+    { id: 'thu-voi-dat', name: 'Quả Voi Đất', price: 820e21, kind: 'crop', t: 236, look: { s: 'critter', c1: '#a1887f', c2: '#efebe9', glow: '#d7ccc8', ear: 'wing' } },
+    { id: 'thu-buom-cau-vong', name: 'Quả Bướm Cầu Vồng', price: 1.4e24, kind: 'crop', t: 239, look: { s: 'critter', c1: '#f48fb1', c2: '#80deea', glow: '#ff80ab', ear: 'antenna', stars: 1 } },
+    { id: 'thu-gau-bang-khong-lo', name: 'Quả Gấu Băng Khổng Lồ', price: 2.4e24, kind: 'crop', t: 242, look: { s: 'critter', c1: '#e1f5fe', c2: '#90caf9', glow: '#e3f2fd', ear: 'round' } },
+    { id: 'thu-ca-voi-sao', name: 'Quả Cá Voi Sao', price: 4.1e24, kind: 'crop', t: 245, look: { s: 'critter', c1: '#3949ab', c2: '#e8eaf6', glow: '#536dfe', ear: 'fin', stars: 1 } },
+    { id: 'thu-linh-mieu-sam', name: 'Quả Linh Miêu Sấm', price: 7e24, kind: 'crop', t: 248, look: { s: 'critter', c1: '#7e57c2', c2: '#fff176', glow: '#b388ff', ear: 'point' } },
+  ]},
+  { name: 'Khu 17', sub: 'Trời thú quả · Tối thượng', items: [
+    { id: 'thu-rong-mat-troi', name: 'Quả Rồng Mặt Trời', price: 12e24, kind: 'crop', t: 251, look: { s: 'critter', c1: '#ffa000', c2: '#fff8e1', glow: '#ffd740', ear: 'horn2' } },
+    { id: 'thu-rong-mat-trang', name: 'Quả Rồng Mặt Trăng', price: 20e24, kind: 'crop', t: 254, look: { s: 'critter', c1: '#b0bec5', c2: '#e8eaf6', glow: '#e0e0e0', ear: 'horn2', stars: 1 } },
+    { id: 'thu-bao-sam', name: 'Quả Bão Sấm', price: 35e24, kind: 'crop', t: 257, look: { s: 'critter', c1: '#5c6bc0', c2: '#ffff00', glow: '#3d5afe', ear: 'antenna' } },
+    { id: 'thu-ky-lan-bang', name: 'Quả Kỳ Lân Băng', price: 59e24, kind: 'crop', t: 260, look: { s: 'critter', c1: '#b2ebf2', c2: '#ffffff', glow: '#84ffff', ear: 'horn', stars: 1 } },
+    { id: 'thu-phuong-lua-xanh', name: 'Quả Phượng Lửa Xanh', price: 100e24, kind: 'crop', t: 263, look: { s: 'critter', c1: '#00b0ff', c2: '#e1f5fe', glow: '#00e5ff', ear: 'flame' } },
+    { id: 'thu-rua-nui-lua', name: 'Quả Rùa Núi Lửa', price: 170e24, kind: 'crop', t: 266, look: { s: 'critter', c1: '#6d4c41', c2: '#ff6d00', glow: '#ff3d00', ear: 'spike' } },
+    { id: 'thu-ca-chep-rong', name: 'Quả Cá Chép Rồng', price: 290e24, kind: 'crop', t: 269, look: { s: 'critter', c1: '#ef5350', c2: '#ffd54f', glow: '#ff5252', ear: 'fin' } },
+    { id: 'thu-rong-vu-tru', name: 'Quả Rồng Vũ Trụ', price: 500e24, kind: 'crop', t: 272, look: { s: 'critter', c1: '#311b92', c2: '#b388ff', glow: '#7c4dff', ear: 'horn2', stars: 1 } },
+  ]},
+  // Khu 18-27: 100 trái thần thoại tự nghĩ ra, giá 650Sp đến 5000Dc tăng dần theo độ hiếm
+  { name: 'Khu 18', sub: 'Rừng ngọc · Thần thoại', items: [
+    { id: 'tt-ngoc-bich', name: 'Trái Ngọc Bích', price: 650e24, kind: 'crop', t: 275, look: { s: 'myth', v: 'gem', c1: '#33cca6', c2: '#86c0ea', glow: '#63e9c7' } },
+    { id: 'tt-hong-ngoc', name: 'Trái Hồng Ngọc', price: 820e24, kind: 'crop', t: 277, look: { s: 'myth', v: 'gem', c1: '#e25a7c', c2: '#f7d1b6', glow: '#f692ab' } },
+    { id: 'tt-lam-ngoc', name: 'Trái Lam Ngọc', price: 1e27, kind: 'crop', t: 279, look: { s: 'myth', v: 'gem', c1: '#4487e4', c2: '#b6a1f7', glow: '#7cb0f8' } },
+    { id: 'tt-thach-anh-tim', name: 'Trái Thạch Anh Tím', price: 1.3e27, kind: 'crop', t: 281, look: { s: 'myth', v: 'gem', c1: '#ad5cd6', c2: '#f1b1dc', glow: '#cf8fef' } },
+    { id: 'tt-ngoc-trai-bien', name: 'Trái Ngọc Trai Biển', price: 1.6e27, kind: 'crop', t: 283, look: { s: 'myth', v: 'gem', c1: '#f0e6db', c2: '#f1f5e0', glow: '#eed9c4' } },
+    { id: 'tt-ma-nao', name: 'Trái Mã Não', price: 2.1e27, kind: 'crop', t: 285, look: { s: 'myth', v: 'gem', c1: '#cc4033', c2: '#ead186', glow: '#e96e63' } },
+    { id: 'tt-ho-phach', name: 'Trái Hổ Phách', price: 2.6e27, kind: 'crop', t: 287, look: { s: 'myth', v: 'gem', c1: '#f49d25', c2: '#e2ff8a', glow: '#ffbf66' } },
+    { id: 'tt-ngoc-luc-bao', name: 'Trái Ngọc Lục Bảo', price: 3.3e27, kind: 'crop', t: 289, look: { s: 'myth', v: 'gem', c1: '#2eb867', c2: '#70dce6', glow: '#4ce68c' } },
+    { id: 'tt-da-mat-trang', name: 'Trái Đá Mặt Trăng', price: 4.1e27, kind: 'crop', t: 291, look: { s: 'myth', v: 'gem', c1: '#e8e5c9', c2: '#e9f5e0', glow: '#eeeac4' } },
+    { id: 'tt-kim-cuong-den', name: 'Trái Kim Cương Đen', price: 5.1e27, kind: 'crop', t: 293, look: { s: 'myth', v: 'gem', c1: '#341f51', c2: '#ae32a4', glow: '#552697' } },
+  ]},
+  { name: 'Khu 19', sub: 'Biển sao · Thần thoại', items: [
+    { id: 'tt-sao-bang', name: 'Trái Sao Băng', price: 6.5e27, kind: 'crop', t: 295, look: { s: 'myth', v: 'ring', c1: '#a8def0', c2: '#daddfb', glow: '#b8e9f9' } },
+    { id: 'tt-sao-choi', name: 'Trái Sao Chổi', price: 8.2e27, kind: 'crop', t: 297, look: { s: 'myth', v: 'ring', c1: '#57dba8', c2: '#afe0f4', glow: '#8cf2cb' } },
+    { id: 'tt-tinh-van-hong', name: 'Trái Tinh Vân Hồng', price: 10e27, kind: 'crop', t: 299, look: { s: 'myth', v: 'ring', c1: '#e25a7c', c2: '#f7d1b6', glow: '#f692ab' } },
+    { id: 'tt-sao-lun-trang', name: 'Trái Sao Lùn Trắng', price: 13e27, kind: 'crop', t: 301, look: { s: 'myth', v: 'ring', c1: '#dee6ed', c2: '#e5e2f3', glow: '#c8d9ea' } },
+    { id: 'tt-sao-kim', name: 'Trái Sao Kim', price: 16e27, kind: 'crop', t: 303, look: { s: 'myth', v: 'ring', c1: '#f0d342', c2: '#d1fda5', glow: '#ffea80' } },
+    { id: 'tt-sao-hoa', name: 'Trái Sao Hỏa', price: 20e27, kind: 'crop', t: 305, look: { s: 'myth', v: 'ring', c1: '#e24d36', c2: '#f6e292', glow: '#f7806e' } },
+    { id: 'tt-sao-moc', name: 'Trái Sao Mộc', price: 26e27, kind: 'crop', t: 307, look: { s: 'myth', v: 'ring', c1: '#d19961', c2: '#e5efb3', glow: '#ecbf93' } },
+    { id: 'tt-sao-tho', name: 'Trái Sao Thổ', price: 32e27, kind: 'crop', t: 309, look: { s: 'myth', v: 'ring', c1: '#dbc170', c2: '#e2f5c7', glow: '#f2dfa6' } },
+    { id: 'tt-sao-thien-vuong', name: 'Trái Sao Thiên Vương', price: 41e27, kind: 'crop', t: 311, look: { s: 'myth', v: 'ring', c1: '#79d2d2', c2: '#cad7f2', glow: '#abeded' } },
+    { id: 'tt-sao-hai-vuong', name: 'Trái Sao Hải Vương', price: 51e27, kind: 'crop', t: 313, look: { s: 'myth', v: 'ring', c1: '#3c64dd', c2: '#bd95f3', glow: '#7192f4' } },
+  ]},
+  { name: 'Khu 20', sub: 'Đảo rồng cổ · Thần thoại', items: [
+    { id: 'tt-rong-ngoc', name: 'Trái Rồng Ngọc', price: 65e27, kind: 'crop', t: 315, look: { s: 'myth', v: 'horn', c1: '#5783db', c2: '#c6aff4', glow: '#8caef2' } },
+    { id: 'tt-rong-bac', name: 'Trái Rồng Bạc', price: 81e27, kind: 'crop', t: 317, look: { s: 'myth', v: 'horn', c1: '#bec7cf', c2: '#e7e6f0', glow: '#cdd9e4' } },
+    { id: 'tt-rong-dong', name: 'Trái Rồng Đồng', price: 100e27, kind: 'crop', t: 319, look: { s: 'myth', v: 'horn', c1: '#cc7333', c2: '#e1ea86', glow: '#e99b63' } },
+    { id: 'tt-rong-sam', name: 'Trái Rồng Sấm', price: 130e27, kind: 'crop', t: 321, look: { s: 'myth', v: 'horn', c1: '#5c66d6', c2: '#d6b1f1', glow: '#8f97ef' } },
+    { id: 'tt-rong-bang-ha', name: 'Trái Rồng Băng Hà', price: 160e27, kind: 'crop', t: 323, look: { s: 'myth', v: 'horn', c1: '#a8def0', c2: '#daddfb', glow: '#b8e9f9' } },
+    { id: 'tt-rong-rung-xanh', name: 'Trái Rồng Rừng Xanh', price: 200e27, kind: 'crop', t: 325, look: { s: 'myth', v: 'horn', c1: '#39ac39', c2: '#78ddbc', glow: '#57db57' } },
+    { id: 'tt-rong-cat-vang', name: 'Trái Rồng Cát Vàng', price: 260e27, kind: 'crop', t: 327, look: { s: 'myth', v: 'horn', c1: '#f4c734', c2: '#d3ff99', glow: '#ffdf75' } },
+    { id: 'tt-rong-bong-dem', name: 'Trái Rồng Bóng Đêm', price: 320e27, kind: 'crop', t: 329, look: { s: 'myth', v: 'horn', c1: '#2a2060', c2: '#a830c0', glow: '#3a24a8' } },
+    { id: 'tt-rong-pha-le', name: 'Trái Rồng Pha Lê', price: 410e27, kind: 'crop', t: 331, look: { s: 'myth', v: 'horn', c1: '#5760db', c2: '#d8aff4', glow: '#8c93f2' } },
+    { id: 'tt-rong-binh-minh', name: 'Trái Rồng Bình Minh', price: 510e27, kind: 'crop', t: 333, look: { s: 'myth', v: 'horn', c1: '#f69855', c2: '#f9ffbd', glow: '#ffc499' } },
+  ]},
+  { name: 'Khu 21', sub: 'Núi phượng hoàng · Thần thoại', items: [
+    { id: 'tt-phuong-hoang-tuyet', name: 'Trái Phượng Hoàng Tuyết', price: 640e27, kind: 'crop', t: 335, look: { s: 'myth', v: 'wing', c1: '#d1e5f0', c2: '#dedef7', glow: '#c0e1f2' } },
+    { id: 'tt-phuong-hoang-tim', name: 'Trái Phượng Hoàng Tím', price: 810e27, kind: 'crop', t: 337, look: { s: 'myth', v: 'wing', c1: '#ad5cd6', c2: '#f1b1dc', glow: '#cf8fef' } },
+    { id: 'tt-phuong-hoang-binh-minh', name: 'Trái Phượng Hoàng Bình Minh', price: 1e30, kind: 'crop', t: 339, look: { s: 'myth', v: 'wing', c1: '#f69855', c2: '#f9ffbd', glow: '#ffc499' } },
+    { id: 'tt-chim-lua', name: 'Trái Chim Lửa', price: 1.3e30, kind: 'crop', t: 341, look: { s: 'myth', v: 'wing', c1: '#f46034', c2: '#fff599', glow: '#ff9575' } },
+    { id: 'tt-chim-sam', name: 'Trái Chim Sấm', price: 1.6e30, kind: 'crop', t: 343, look: { s: 'myth', v: 'wing', c1: '#5c66d6', c2: '#d6b1f1', glow: '#8f97ef' } },
+    { id: 'tt-dai-bang-khong-lo', name: 'Trái Đại Bàng Khổng Lồ', price: 2e30, kind: 'crop', t: 345, look: { s: 'myth', v: 'wing', c1: '#57a4db', c2: '#b4aff4', glow: '#8cc8f2' } },
+    { id: 'tt-chim-ung-bac', name: 'Trái Chim Ưng Bạc', price: 2.6e30, kind: 'crop', t: 347, look: { s: 'myth', v: 'wing', c1: '#bec7cf', c2: '#e7e6f0', glow: '#cdd9e4' } },
+    { id: 'tt-hac-vang', name: 'Trái Hạc Vàng', price: 3.2e30, kind: 'crop', t: 349, look: { s: 'myth', v: 'wing', c1: '#f4c734', c2: '#d3ff99', glow: '#ffdf75' } },
+    { id: 'tt-cong-lua', name: 'Trái Công Lửa', price: 4.1e30, kind: 'crop', t: 351, look: { s: 'myth', v: 'wing', c1: '#f46034', c2: '#fff599', glow: '#ff9575' } },
+    { id: 'tt-thien-nga-bang', name: 'Trái Thiên Nga Băng', price: 5.1e30, kind: 'crop', t: 353, look: { s: 'myth', v: 'wing', c1: '#a8def0', c2: '#daddfb', glow: '#b8e9f9' } },
+  ]},
+  { name: 'Khu 22', sub: 'Thung lũng kỳ lân · Thần thoại', items: [
+    { id: 'tt-ky-lan-cau-vong', name: 'Trái Kỳ Lân Cầu Vồng', price: 6.4e30, kind: 'crop', t: 355, look: { s: 'myth', v: 'horn', c1: '#e87dc4', c2: '#fbdada', glow: '#f9b8e4' } },
+    { id: 'tt-ky-lan-lua', name: 'Trái Kỳ Lân Lửa', price: 8.1e30, kind: 'crop', t: 357, look: { s: 'myth', v: 'horn', c1: '#f46034', c2: '#fff599', glow: '#ff9575' } },
+    { id: 'tt-ngua-co-canh', name: 'Trái Ngựa Có Cánh', price: 10e30, kind: 'crop', t: 359, look: { s: 'myth', v: 'horn', c1: '#57dbce', c2: '#afcdf4', glow: '#8cf2e8' } },
+    { id: 'tt-su-tu-dau-chim', name: 'Trái Sư Tử Đầu Chim', price: 13e30, kind: 'crop', t: 361, look: { s: 'myth', v: 'horn', c1: '#5781db', c2: '#c7aff4', glow: '#8cadf2' } },
+    { id: 'tt-huou-pha-le', name: 'Trái Hươu Pha Lê', price: 16e30, kind: 'crop', t: 363, look: { s: 'myth', v: 'horn', c1: '#9557db', c2: '#f4afea', glow: '#bc8cf2' } },
+    { id: 'tt-cao-lua-bac', name: 'Trái Cáo Lửa Bạc', price: 20e30, kind: 'crop', t: 365, look: { s: 'myth', v: 'horn', c1: '#bec7cf', c2: '#e7e6f0', glow: '#cdd9e4' } },
+    { id: 'tt-soi-bang-khong-lo', name: 'Trái Sói Băng Khổng Lồ', price: 25e30, kind: 'crop', t: 367, look: { s: 'myth', v: 'horn', c1: '#a8def0', c2: '#daddfb', glow: '#b8e9f9' } },
+    { id: 'tt-ho-trang-sam', name: 'Trái Hổ Trắng Sấm', price: 32e30, kind: 'crop', t: 369, look: { s: 'myth', v: 'horn', c1: '#dee6ed', c2: '#e5e2f3', glow: '#c8d9ea' } },
+    { id: 'tt-gau-nui-lua', name: 'Trái Gấu Núi Lửa', price: 40e30, kind: 'crop', t: 371, look: { s: 'myth', v: 'horn', c1: '#f46034', c2: '#fff599', glow: '#ff9575' } },
+    { id: 'tt-rua-vang-ngan-nam', name: 'Trái Rùa Vàng Ngàn Năm', price: 51e30, kind: 'crop', t: 373, look: { s: 'myth', v: 'horn', c1: '#f4c734', c2: '#d3ff99', glow: '#ffdf75' } },
+  ]},
+  { name: 'Khu 23', sub: 'Đại dương sâu · Thần thoại', items: [
+    { id: 'tt-muc-khong-lo', name: 'Trái Mực Khổng Lồ', price: 64e30, kind: 'crop', t: 375, look: { s: 'myth', v: 'bubble', c1: '#57c5db', c2: '#afbaf4', glow: '#8ce1f2' } },
+    { id: 'tt-ca-voi-anh-sang', name: 'Trái Cá Voi Ánh Sáng', price: 80e30, kind: 'crop', t: 377, look: { s: 'myth', v: 'bubble', c1: '#575ddb', c2: '#d9aff4', glow: '#8c91f2' } },
+    { id: 'tt-ngua-bien-vang', name: 'Trái Ngựa Biển Vàng', price: 100e30, kind: 'crop', t: 379, look: { s: 'myth', v: 'bubble', c1: '#f4c734', c2: '#d3ff99', glow: '#ffdf75' } },
+    { id: 'tt-ran-bien-ngoc', name: 'Trái Rắn Biển Ngọc', price: 130e30, kind: 'crop', t: 381, look: { s: 'myth', v: 'bubble', c1: '#db5797', c2: '#f4bbaf', glow: '#f28cbe' } },
+    { id: 'tt-sua-cau-vong', name: 'Trái Sứa Cầu Vồng', price: 160e30, kind: 'crop', t: 383, look: { s: 'myth', v: 'bubble', c1: '#e87dc4', c2: '#fbdada', glow: '#f9b8e4' } },
+    { id: 'tt-ca-duoi-bac', name: 'Trái Cá Đuối Bạc', price: 200e30, kind: 'crop', t: 385, look: { s: 'myth', v: 'bubble', c1: '#bec7cf', c2: '#e7e6f0', glow: '#cdd9e4' } },
+    { id: 'tt-oc-xoan-ngoc-trai', name: 'Trái Ốc Xoắn Ngọc Trai', price: 250e30, kind: 'crop', t: 387, look: { s: 'myth', v: 'bubble', c1: '#f0e6db', c2: '#f1f5e0', glow: '#eed9c4' } },
+    { id: 'tt-ca-map-bang', name: 'Trái Cá Mập Băng', price: 320e30, kind: 'crop', t: 389, look: { s: 'myth', v: 'bubble', c1: '#a8def0', c2: '#daddfb', glow: '#b8e9f9' } },
+    { id: 'tt-san-ho-lua', name: 'Trái San Hô Lửa', price: 400e30, kind: 'crop', t: 391, look: { s: 'myth', v: 'bubble', c1: '#f46034', c2: '#fff599', glow: '#ff9575' } },
+    { id: 'tt-rua-bien-co-dai', name: 'Trái Rùa Biển Cổ Đại', price: 510e30, kind: 'crop', t: 393, look: { s: 'myth', v: 'bubble', c1: '#7357db', c2: '#ebaff4', glow: '#a28cf2' } },
+  ]},
+  { name: 'Khu 24', sub: 'Bầu trời bão · Thần thoại', items: [
+    { id: 'tt-loc-xoay', name: 'Trái Lốc Xoáy', price: 640e30, kind: 'crop', t: 395, look: { s: 'myth', v: 'cloud', c1: '#db57db', c2: '#f4afc6', glow: '#f28cf2' } },
+    { id: 'tt-cuc-quang', name: 'Trái Cực Quang', price: 800e30, kind: 'crop', t: 397, look: { s: 'myth', v: 'cloud', c1: '#52e099', c2: '#aceaf6', glow: '#89f5bf' } },
+    { id: 'tt-cau-vong-doi', name: 'Trái Cầu Vồng Đôi', price: 1e33, kind: 'crop', t: 399, look: { s: 'myth', v: 'cloud', c1: '#e87dc4', c2: '#fbdada', glow: '#f9b8e4' } },
+    { id: 'tt-may-sam', name: 'Trái Mây Sấm', price: 1.3e33, kind: 'crop', t: 401, look: { s: 'myth', v: 'cloud', c1: '#5c66d6', c2: '#d6b1f1', glow: '#8f97ef' } },
+    { id: 'tt-gio-mua', name: 'Trái Gió Mùa', price: 1.6e33, kind: 'crop', t: 403, look: { s: 'myth', v: 'cloud', c1: '#57db68', c2: '#aff4e6', glow: '#8cf29a' } },
+    { id: 'tt-tia-chop-tim', name: 'Trái Tia Chớp Tím', price: 2e33, kind: 'crop', t: 405, look: { s: 'myth', v: 'cloud', c1: '#ad5cd6', c2: '#f1b1dc', glow: '#cf8fef' } },
+    { id: 'tt-mua-sao', name: 'Trái Mưa Sao', price: 2.5e33, kind: 'crop', t: 407, look: { s: 'myth', v: 'cloud', c1: '#577edb', c2: '#c8aff4', glow: '#8cabf2' } },
+    { id: 'tt-bao-tuyet-bac', name: 'Trái Bão Tuyết Bạc', price: 3.2e33, kind: 'crop', t: 409, look: { s: 'myth', v: 'cloud', c1: '#bec7cf', c2: '#e7e6f0', glow: '#cdd9e4' } },
+    { id: 'tt-suong-mu-xanh', name: 'Trái Sương Mù Xanh', price: 4e33, kind: 'crop', t: 411, look: { s: 'myth', v: 'cloud', c1: '#3cc2dd', c2: '#95a5f3', glow: '#71def4' } },
+    { id: 'tt-mat-troi-nua-dem', name: 'Trái Mặt Trời Nửa Đêm', price: 5e33, kind: 'crop', t: 413, look: { s: 'myth', v: 'cloud', c1: '#db5d57', c2: '#f4e0af', glow: '#f2918c' } },
+  ]},
+  { name: 'Khu 25', sub: 'Lõi núi lửa · Thần thoại', items: [
+    { id: 'tt-dung-nham-xanh', name: 'Trái Dung Nham Xanh', price: 6.4e33, kind: 'crop', t: 415, look: { s: 'myth', v: 'gem', c1: '#f94f06', c2: '#fffa70', glow: '#ff824d' } },
+    { id: 'tt-da-lua', name: 'Trái Đá Lửa', price: 8e33, kind: 'crop', t: 417, look: { s: 'myth', v: 'gem', c1: '#f46034', c2: '#fff599', glow: '#ff9575' } },
+    { id: 'tt-nui-lua-bang', name: 'Trái Núi Lửa Băng', price: 10e33, kind: 'crop', t: 419, look: { s: 'myth', v: 'gem', c1: '#a8def0', c2: '#daddfb', glow: '#b8e9f9' } },
+    { id: 'tt-than-hong-vinh-cuu', name: 'Trái Than Hồng Vĩnh Cửu', price: 13e33, kind: 'crop', t: 421, look: { s: 'myth', v: 'gem', c1: '#e25a7c', c2: '#f7d1b6', glow: '#f692ab' } },
+    { id: 'tt-luu-huynh-vang', name: 'Trái Lưu Huỳnh Vàng', price: 16e33, kind: 'crop', t: 423, look: { s: 'myth', v: 'gem', c1: '#f4c734', c2: '#d3ff99', glow: '#ffdf75' } },
+    { id: 'tt-hac-dien-thach', name: 'Trái Hắc Diện Thạch', price: 20e33, kind: 'crop', t: 425, look: { s: 'myth', v: 'gem', c1: '#ba57db', c2: '#f4afd7', glow: '#d98cf2' } },
+    { id: 'tt-mach-vang', name: 'Trái Mạch Vàng', price: 25e33, kind: 'crop', t: 427, look: { s: 'myth', v: 'gem', c1: '#f4c734', c2: '#d3ff99', glow: '#ffdf75' } },
+    { id: 'tt-suoi-nuoc-nong', name: 'Trái Suối Nước Nóng', price: 32e33, kind: 'crop', t: 429, look: { s: 'myth', v: 'gem', c1: '#db8157', c2: '#f4f2af', glow: '#f2ad8c' } },
+    { id: 'tt-tro-bac', name: 'Trái Tro Bạc', price: 40e33, kind: 'crop', t: 431, look: { s: 'myth', v: 'gem', c1: '#bec7cf', c2: '#e7e6f0', glow: '#cdd9e4' } },
+    { id: 'tt-tim-nui-lua', name: 'Trái Tim Núi Lửa', price: 50e33, kind: 'crop', t: 433, look: { s: 'myth', v: 'gem', c1: '#f46034', c2: '#fff599', glow: '#ff9575' } },
+  ]},
+  { name: 'Khu 26', sub: 'Vườn thời gian · Thần thoại', items: [
+    { id: 'tt-dong-ho-cat', name: 'Trái Đồng Hồ Cát', price: 63e33, kind: 'crop', t: 435, look: { s: 'myth', v: 'clock', c1: '#cc7333', c2: '#e1ea86', glow: '#e99b63' } },
+    { id: 'tt-khoanh-khac', name: 'Trái Khoảnh Khắc', price: 80e33, kind: 'crop', t: 437, look: { s: 'myth', v: 'clock', c1: '#57a0db', c2: '#b7aff4', glow: '#8cc4f2' } },
+    { id: 'tt-binh-minh-vinh-cuu', name: 'Trái Bình Minh Vĩnh Cửu', price: 100e33, kind: 'crop', t: 439, look: { s: 'myth', v: 'clock', c1: '#f69855', c2: '#f9ffbd', glow: '#ffc499' } },
+    { id: 'tt-hoang-hon-tim', name: 'Trái Hoàng Hôn Tím', price: 130e33, kind: 'crop', t: 441, look: { s: 'myth', v: 'clock', c1: '#ad5cd6', c2: '#f1b1dc', glow: '#cf8fef' } },
+    { id: 'tt-mua-xuan', name: 'Trái Mùa Xuân', price: 160e33, kind: 'crop', t: 443, look: { s: 'myth', v: 'clock', c1: '#e699bf', c2: '#f9e1dc', glow: '#f5bcd9' } },
+    { id: 'tt-mua-ha', name: 'Trái Mùa Hạ', price: 200e33, kind: 'crop', t: 445, look: { s: 'myth', v: 'clock', c1: '#f5d63d', c2: '#d1ffa3', glow: '#ffea80' } },
+    { id: 'tt-mua-thu', name: 'Trái Mùa Thu', price: 250e33, kind: 'crop', t: 447, look: { s: 'myth', v: 'clock', c1: '#e87d30', c2: '#f0f990', glow: '#fba66a' } },
+    { id: 'tt-mua-dong', name: 'Trái Mùa Đông', price: 320e33, kind: 'crop', t: 449, look: { s: 'myth', v: 'clock', c1: '#c9dee8', c2: '#e0e0f5', glow: '#c4e0ee' } },
+    { id: 'tt-ngay-dai-nhat', name: 'Trái Ngày Dài Nhất', price: 400e33, kind: 'crop', t: 451, look: { s: 'myth', v: 'clock', c1: '#57dbd2', c2: '#afcaf4', glow: '#8cf2eb' } },
+    { id: 'tt-dem-trang', name: 'Trái Đêm Trắng', price: 500e33, kind: 'crop', t: 453, look: { s: 'myth', v: 'clock', c1: '#dee6ed', c2: '#e5e2f3', glow: '#c8d9ea' } },
+  ]},
+  { name: 'Khu 27', sub: 'Tận cùng vũ trụ · Thần thoại', items: [
+    { id: 'tt-lo-den', name: 'Trái Lỗ Đen', price: 630e33, kind: 'crop', t: 455, look: { s: 'myth', v: 'ring', c1: '#341f51', c2: '#ae32a4', glow: '#552697' } },
+    { id: 'tt-sieu-tan-tinh', name: 'Trái Siêu Tân Tinh', price: 790e33, kind: 'crop', t: 457, look: { s: 'myth', v: 'ring', c1: '#db57b6', c2: '#f4afb2', glow: '#f28cd5' } },
+    { id: 'tt-thien-ha-xoan-oc', name: 'Trái Thiên Hà Xoắn Ốc', price: 1000e33, kind: 'crop', t: 459, look: { s: 'myth', v: 'ring', c1: '#db6057', c2: '#f4e1af', glow: '#f2938c' } },
+    { id: 'tt-sao-neutron', name: 'Trái Sao Neutron', price: 1300e33, kind: 'crop', t: 461, look: { s: 'myth', v: 'ring', c1: '#dbc757', c2: '#d0f4af', glow: '#f2e38c' } },
+    { id: 'tt-chuan-tinh', name: 'Trái Chuẩn Tinh', price: 1600e33, kind: 'crop', t: 463, look: { s: 'myth', v: 'ring', c1: '#87db57', c2: '#aff4c3', glow: '#b2f28c' } },
+    { id: 'tt-bui-sao', name: 'Trái Bụi Sao', price: 2000e33, kind: 'crop', t: 465, look: { s: 'myth', v: 'ring', c1: '#57db8e', c2: '#afeef4', glow: '#8cf2b7' } },
+    { id: 'tt-vanh-dai-sao', name: 'Trái Vành Đai Sao', price: 2500e33, kind: 'crop', t: 467, look: { s: 'myth', v: 'ring', c1: '#57c1db', c2: '#afb8f4', glow: '#8cdef2' } },
+    { id: 'tt-lo-sau', name: 'Trái Lỗ Sâu', price: 3200e33, kind: 'crop', t: 469, look: { s: 'myth', v: 'ring', c1: '#33194d', c2: '#ab2b96', glow: '#591f93' } },
+    { id: 'tt-vu-no-lon', name: 'Trái Vụ Nổ Lớn', price: 4000e33, kind: 'crop', t: 471, look: { s: 'myth', v: 'ring', c1: '#bc57db', c2: '#f4afd6', glow: '#da8cf2' } },
+    { id: 'tt-vu-tru-song-song', name: 'Trái Vũ Trụ Song Song', price: 5000e33, kind: 'crop', t: 473, look: { s: 'myth', v: 'ring', c1: '#db5792', c2: '#f4beaf', glow: '#f28cba' } },
+  ]},
+  // Khu 28-33: khu bí ẩn, chỉ vào được khi bật admin. 60 trái, giá 6000Dc đến 1200Nod
+  { name: 'Khu 28', sub: 'Hang pha lê bí ẩn · Bí ẩn', secret: true, items: [
+    { id: 'ba-pha-le-phat-sang', name: 'Trái Pha Lê Phát Sáng', price: 6e36, kind: 'crop', t: 480, look: { s: 'myth', v: 'gem', c1: '#ade5eb', c2: '#dce3f9', glow: '#bcf1f5' } },
+    { id: 'ba-thach-nhu-xanh', name: 'Trái Thạch Nhũ Xanh', price: 17e36, kind: 'crop', t: 483, look: { s: 'myth', v: 'gem', c1: '#3cc2dd', c2: '#95a5f3', glow: '#71def4' } },
+    { id: 'ba-da-hat', name: 'Trái Đá Hát', price: 47e36, kind: 'crop', t: 486, look: { s: 'myth', v: 'gem', c1: '#db7a57', c2: '#f4efaf', glow: '#f2a78c' } },
+    { id: 'ba-tinh-the-lua', name: 'Trái Tinh Thể Lửa', price: 130e36, kind: 'crop', t: 489, look: { s: 'myth', v: 'gem', c1: '#f46034', c2: '#fff599', glow: '#ff9575' } },
+    { id: 'ba-tinh-the-bang', name: 'Trái Tinh Thể Băng', price: 360e36, kind: 'crop', t: 492, look: { s: 'myth', v: 'gem', c1: '#a8def0', c2: '#daddfb', glow: '#b8e9f9' } },
+    { id: 'ba-ngoc-an', name: 'Trái Ngọc Ẩn', price: 1e39, kind: 'crop', t: 495, look: { s: 'myth', v: 'gem', c1: '#57dbd0', c2: '#afcbf4', glow: '#8cf2ea' } },
+    { id: 'ba-da-doi-mau', name: 'Trái Đá Đổi Màu', price: 2.8e39, kind: 'crop', t: 498, look: { s: 'myth', v: 'gem', c1: '#5771db', c2: '#cfaff4', glow: '#8ca1f2' } },
+    { id: 'ba-kim-cuong-long', name: 'Trái Kim Cương Lỏng', price: 7.9e39, kind: 'crop', t: 501, look: { s: 'myth', v: 'gem', c1: '#b157db', c2: '#f4afdb', glow: '#d28cf2' } },
+    { id: 'ba-pha-le-anh-trang', name: 'Trái Pha Lê Ánh Trăng', price: 22e39, kind: 'crop', t: 504, look: { s: 'myth', v: 'gem', c1: '#e8e5c9', c2: '#e9f5e0', glow: '#eeeac4' } },
+    { id: 'ba-loi-pha-le', name: 'Trái Lõi Pha Lê', price: 62e39, kind: 'crop', t: 507, look: { s: 'myth', v: 'gem', c1: '#ade5eb', c2: '#dce3f9', glow: '#bcf1f5' } },
+  ]},
+  { name: 'Khu 29', sub: 'Mê cung sương · Bí ẩn', secret: true, items: [
+    { id: 'ba-suong-bac', name: 'Trái Sương Bạc', price: 170e39, kind: 'crop', t: 510, look: { s: 'myth', v: 'cloud', c1: '#bec7cf', c2: '#e7e6f0', glow: '#cdd9e4' } },
+    { id: 'ba-loi-an', name: 'Trái Lối Ẩn', price: 480e39, kind: 'crop', t: 513, look: { s: 'myth', v: 'cloud', c1: '#57db73', c2: '#aff4eb', glow: '#8cf2a2' } },
+    { id: 'ba-cua-ngam', name: 'Trái Cửa Ngầm', price: 1.3e42, kind: 'crop', t: 516, look: { s: 'myth', v: 'cloud', c1: '#57cedb', c2: '#afbff4', glow: '#8ce8f2' } },
+    { id: 'ba-chia-khoa-vang', name: 'Trái Chìa Khóa Vàng', price: 3.7e42, kind: 'crop', t: 519, look: { s: 'myth', v: 'cloud', c1: '#f4c734', c2: '#d3ff99', glow: '#ffdf75' } },
+    { id: 'ba-ban-do-co', name: 'Trái Bản Đồ Cổ', price: 10e42, kind: 'crop', t: 522, look: { s: 'myth', v: 'cloud', c1: '#ca57db', c2: '#f4afcf', glow: '#e58cf2' } },
+    { id: 'ba-la-ban-ky-la', name: 'Trái La Bàn Kỳ Lạ', price: 29e42, kind: 'crop', t: 525, look: { s: 'myth', v: 'cloud', c1: '#db5778', c2: '#f4cbaf', glow: '#f28ca6' } },
+    { id: 'ba-suong-tim', name: 'Trái Sương Tím', price: 81e42, kind: 'crop', t: 528, look: { s: 'myth', v: 'cloud', c1: '#ad5cd6', c2: '#f1b1dc', glow: '#cf8fef' } },
+    { id: 'ba-me-cung-xoay', name: 'Trái Mê Cung Xoay', price: 230e42, kind: 'crop', t: 531, look: { s: 'myth', v: 'cloud', c1: '#97db57', c2: '#aff4bb', glow: '#bef28c' } },
+    { id: 'ba-guong-suong', name: 'Trái Gương Sương', price: 630e42, kind: 'crop', t: 534, look: { s: 'myth', v: 'cloud', c1: '#bfc8d9', c2: '#e8e3f2', glow: '#c9d4e8' } },
+    { id: 'ba-tim-me-cung', name: 'Trái Tim Mê Cung', price: 1.8e45, kind: 'crop', t: 537, look: { s: 'myth', v: 'cloud', c1: '#57b6db', c2: '#afb2f4', glow: '#8cd5f2' } },
+  ]},
+  { name: 'Khu 30', sub: 'Thành phố đáy biển · Bí ẩn', secret: true, items: [
+    { id: 'ba-ngoc-day-bien', name: 'Trái Ngọc Đáy Biển', price: 4.9e45, kind: 'crop', t: 540, look: { s: 'myth', v: 'bubble', c1: '#209fdf', c2: '#7b7bf4', glow: '#55c1f6' } },
+    { id: 'ba-thanh-pho-chim', name: 'Trái Thành Phố Chìm', price: 14e45, kind: 'crop', t: 543, look: { s: 'myth', v: 'bubble', c1: '#db57d5', c2: '#f4afc2', glow: '#f28ced' } },
+    { id: 'ba-oc-phat-sang', name: 'Trái Ốc Phát Sáng', price: 38e45, kind: 'crop', t: 546, look: { s: 'myth', v: 'bubble', c1: '#db5760', c2: '#f4d8af', glow: '#f28c93' } },
+    { id: 'ba-ran-san-ho-vang', name: 'Trái Rạn San Hô Vàng', price: 110e45, kind: 'crop', t: 549, look: { s: 'myth', v: 'bubble', c1: '#f4c734', c2: '#d3ff99', glow: '#ffdf75' } },
+    { id: 'ba-ca-den-long', name: 'Trái Cá Đèn Lồng', price: 300e45, kind: 'crop', t: 552, look: { s: 'myth', v: 'bubble', c1: '#7edb57', c2: '#aff4c8', glow: '#abf28c' } },
+    { id: 'ba-bong-bong-khong-lo', name: 'Trái Bong Bóng Khổng Lồ', price: 840e45, kind: 'crop', t: 555, look: { s: 'myth', v: 'bubble', c1: '#57dba4', c2: '#afe2f4', glow: '#8cf2c8' } },
+    { id: 'ba-rong-bien-anh-sang', name: 'Trái Rong Biển Ánh Sáng', price: 2.3e48, kind: 'crop', t: 558, look: { s: 'myth', v: 'bubble', c1: '#209fdf', c2: '#7b7bf4', glow: '#55c1f6' } },
+    { id: 'ba-ngoc-trai-den', name: 'Trái Ngọc Trai Đen', price: 6.5e48, kind: 'crop', t: 561, look: { s: 'myth', v: 'bubble', c1: '#341f51', c2: '#ae32a4', glow: '#552697' } },
+    { id: 'ba-kho-bau-chim', name: 'Trái Kho Báu Chìm', price: 18e48, kind: 'crop', t: 564, look: { s: 'myth', v: 'bubble', c1: '#db57bc', c2: '#f4afb6', glow: '#f28cda' } },
+    { id: 'ba-vuong-mien-bien', name: 'Trái Vương Miện Biển', price: 51e48, kind: 'crop', t: 567, look: { s: 'myth', v: 'bubble', c1: '#209fdf', c2: '#7b7bf4', glow: '#55c1f6' } },
+  ]},
+  { name: 'Khu 31', sub: 'Rừng ánh sáng · Bí ẩn', secret: true, items: [
+    { id: 'ba-nam-phat-sang', name: 'Trái Nấm Phát Sáng', price: 140e48, kind: 'crop', t: 570, look: { s: 'myth', v: 'wing', c1: '#dbdb57', c2: '#c6f4af', glow: '#f2f28c' } },
+    { id: 'ba-dom-dom-vang', name: 'Trái Đom Đóm Vàng', price: 400e48, kind: 'crop', t: 573, look: { s: 'myth', v: 'wing', c1: '#f4c734', c2: '#d3ff99', glow: '#ffdf75' } },
+    { id: 'ba-la-bac', name: 'Trái Lá Bạc', price: 1.1e51, kind: 'crop', t: 576, look: { s: 'myth', v: 'wing', c1: '#bec7cf', c2: '#e7e6f0', glow: '#cdd9e4' } },
+    { id: 'ba-cay-anh-sao', name: 'Trái Cây Ánh Sao', price: 3.1e51, kind: 'crop', t: 579, look: { s: 'myth', v: 'wing', c1: '#7082db', c2: '#dec7f5', glow: '#a6b3f2' } },
+    { id: 'ba-re-pha-le', name: 'Trái Rễ Pha Lê', price: 8.6e51, kind: 'crop', t: 582, look: { s: 'myth', v: 'wing', c1: '#ade5eb', c2: '#dce3f9', glow: '#bcf1f5' } },
+    { id: 'ba-hoa-dem', name: 'Trái Hoa Đêm', price: 24e51, kind: 'crop', t: 585, look: { s: 'myth', v: 'wing', c1: '#e085b3', c2: '#f9e1dc', glow: '#f5bcd9' } },
+    { id: 'ba-canh-buom-sang', name: 'Trái Cánh Bướm Sáng', price: 67e51, kind: 'crop', t: 588, look: { s: 'myth', v: 'wing', c1: '#db7e57', c2: '#f4f1af', glow: '#f2ab8c' } },
+    { id: 'ba-hat-mam-sao', name: 'Trái Hạt Mầm Sao', price: 190e51, kind: 'crop', t: 591, look: { s: 'myth', v: 'wing', c1: '#7082db', c2: '#dec7f5', glow: '#a6b3f2' } },
+    { id: 'ba-go-anh-trang', name: 'Trái Gỗ Ánh Trăng', price: 520e51, kind: 'crop', t: 594, look: { s: 'myth', v: 'wing', c1: '#e8e5c9', c2: '#e9f5e0', glow: '#eeeac4' } },
+    { id: 'ba-cay-me-rung-xanh', name: 'Trái Cây Mẹ Rừng Xanh', price: 1.5e54, kind: 'crop', t: 597, look: { s: 'myth', v: 'wing', c1: '#3cc2dd', c2: '#95a5f3', glow: '#71def4' } },
+  ]},
+  { name: 'Khu 32', sub: 'Đảo bay · Bí ẩn', secret: true, items: [
+    { id: 'ba-dao-may', name: 'Trái Đảo Mây', price: 4.1e54, kind: 'crop', t: 600, look: { s: 'myth', v: 'cloud', c1: '#c9dbe8', c2: '#e2e0f5', glow: '#c4dcee' } },
+    { id: 'ba-thac-nuoc-bay', name: 'Trái Thác Nước Bay', price: 11e54, kind: 'crop', t: 603, look: { s: 'myth', v: 'cloud', c1: '#b657db', c2: '#f4afd9', glow: '#d58cf2' } },
+    { id: 'ba-da-lo-lung', name: 'Trái Đá Lơ Lửng', price: 32e54, kind: 'crop', t: 606, look: { s: 'myth', v: 'cloud', c1: '#db578c', c2: '#f4c1af', glow: '#f28cb5' } },
+    { id: 'ba-gio-xoay-nguoc', name: 'Trái Gió Xoáy Ngược', price: 88e54, kind: 'crop', t: 609, look: { s: 'myth', v: 'cloud', c1: '#db9757', c2: '#e9f4af', glow: '#f2be8c' } },
+    { id: 'ba-cau-cau-vong', name: 'Trái Cầu Cầu Vồng', price: 250e54, kind: 'crop', t: 612, look: { s: 'myth', v: 'cloud', c1: '#e87dc4', c2: '#fbdada', glow: '#f9b8e4' } },
+    { id: 'ba-chim-may', name: 'Trái Chim Mây', price: 690e54, kind: 'crop', t: 615, look: { s: 'myth', v: 'cloud', c1: '#c9dbe8', c2: '#e2e0f5', glow: '#c4dcee' } },
+    { id: 'ba-thuyen-bay', name: 'Trái Thuyền Bay', price: 1.9e57, kind: 'crop', t: 618, look: { s: 'myth', v: 'cloud', c1: '#57cadb', c2: '#afbcf4', glow: '#8ce5f2' } },
+    { id: 'ba-thap-may', name: 'Trái Tháp Mây', price: 5.4e57, kind: 'crop', t: 621, look: { s: 'myth', v: 'cloud', c1: '#c9dbe8', c2: '#e2e0f5', glow: '#c4dcee' } },
+    { id: 'ba-banh-rang-troi', name: 'Trái Bánh Răng Trời', price: 15e57, kind: 'crop', t: 624, look: { s: 'myth', v: 'cloud', c1: '#ce57db', c2: '#f4afcd', glow: '#e88cf2' } },
+    { id: 'ba-loi-dao-bay', name: 'Trái Lõi Đảo Bay', price: 42e57, kind: 'crop', t: 627, look: { s: 'myth', v: 'cloud', c1: '#db5773', c2: '#f4ceaf', glow: '#f28ca2' } },
+  ]},
+  { name: 'Khu 33', sub: 'Cổng không gian · Bí ẩn', secret: true, items: [
+    { id: 'ba-cong-xanh', name: 'Trái Cổng Xanh', price: 120e57, kind: 'crop', t: 630, look: { s: 'myth', v: 'ring', c1: '#3cc2dd', c2: '#95a5f3', glow: '#71def4' } },
+    { id: 'ba-cong-do', name: 'Trái Cổng Đỏ', price: 330e57, kind: 'crop', t: 633, look: { s: 'myth', v: 'ring', c1: '#e83030', c2: '#f9d690', glow: '#fb6a6a' } },
+    { id: 'ba-chieu-thu-tu', name: 'Trái Chiều Thứ Tư', price: 910e57, kind: 'crop', t: 636, look: { s: 'myth', v: 'ring', c1: '#57db90', c2: '#afedf4', glow: '#8cf2b8' } },
+    { id: 'ba-guong-khong-gian', name: 'Trái Gương Không Gian', price: 2.5e60, kind: 'crop', t: 639, look: { s: 'myth', v: 'ring', c1: '#57b1db', c2: '#afb0f4', glow: '#8cd2f2' } },
+    { id: 'ba-hat-luong-tu', name: 'Trái Hạt Lượng Tử', price: 7.1e60, kind: 'crop', t: 642, look: { s: 'myth', v: 'ring', c1: '#7157db', c2: '#eaaff4', glow: '#a18cf2' } },
+    { id: 'ba-thoi-gian-nguoc', name: 'Trái Thời Gian Ngược', price: 20e60, kind: 'crop', t: 645, look: { s: 'myth', v: 'ring', c1: '#db57d0', c2: '#f4afc0', glow: '#f28cea' } },
+    { id: 'ba-sao-doi', name: 'Trái Sao Đôi', price: 55e60, kind: 'crop', t: 648, look: { s: 'myth', v: 'ring', c1: '#7082db', c2: '#dec7f5', glow: '#a6b3f2' } },
+    { id: 'ba-vet-nut-khong-gian', name: 'Trái Vết Nứt Không Gian', price: 150e60, kind: 'crop', t: 651, look: { s: 'myth', v: 'ring', c1: '#dbc757', c2: '#d0f4af', glow: '#f2e38c' } },
+    { id: 'ba-vo-cuc', name: 'Trái Vô Cực', price: 430e60, kind: 'crop', t: 654, look: { s: 'myth', v: 'ring', c1: '#7adb57', c2: '#aff4ca', glow: '#a7f28c' } },
+    { id: 'ba-bi-an-cuoi-cung', name: 'Trái Bí Ẩn Cuối Cùng', price: 1.2e63, kind: 'crop', t: 657, look: { s: 'myth', v: 'ring', c1: '#57dba8', c2: '#afe0f4', glow: '#8cf2cb' } },
+  ]},
+];
+
+const ITEMS = {};
+ZONES.forEach((z, zi) => z.items.forEach(it => {
+  it.zone = zi;
+  if (it.kind === 'egg') it.t = EGG_T;
+  if (it.kind === 'milk') it.t = 15;
+  if (it.kind === 'horse') it.t = HORSE_GROW;
+  if (it.kind === 'hive') it.t = HONEY_T;
+  it.unit = it.price / 10;                // rau củ quả, trứng, sữa = 1/10 giá
+  ITEMS[it.id] = it;
+}));
+const HONEY_UNIT = BEE_PRICE / 10;
+const PRODUCTS = { honey: { name: 'Mật ong', unit: HONEY_UNIT } };
+Object.values(ITEMS).forEach(it => {
+  if (['crop', 'egg', 'milk'].includes(it.kind)) PRODUCTS[it.id] = { name: it.prod || it.name, unit: it.unit };
+});
+
+// ---------- số và thời gian ----------
+function fmt(n) {
+  if (!isFinite(n)) return '0';
+  if (n < 1000) return String(Math.floor(n * 10) / 10);
+  const units = [[1e60, 'Nod'], [1e57, 'Ocd'], [1e54, 'Spd'], [1e51, 'Sxd'], [1e48, 'Qid'], [1e45, 'Qad'], [1e42, 'Td'], [1e39, 'Dd'], [1e36, 'Ud'], [1e33, 'Dc'], [1e30, 'No'], [1e27, 'Oc'], [1e24, 'Sp'], [1e21, 'Sx'], [1e18, 'Qi'], [1e15, 'Qa'], [1e12, 'T'], [1e9, 'b'], [1e6, 'm'], [1e3, 'k']];
+  for (const [v, s] of units) {
+    if (n >= v) {
+      const x = n / v;
+      const str = x >= 100 ? String(Math.floor(x)) : x >= 10 ? String(Math.floor(x * 10) / 10) : String(Math.floor(x * 100) / 100);
+      return str + s;
+    }
+  }
+}
+function secs(ms) { const s = Math.max(0, Math.ceil(ms / 1000)); return s >= 60 ? Math.floor(s / 60) + ' phút ' + (s % 60) + ' giây' : s + ' giây'; }
+
+// ---------- trạng thái ô ----------
+function isReady(slot, now) {
+  const it = ITEMS[slot.id];
+  if (it.kind === 'hive') return slot.bees > 0 && now - slot.t0 >= dur(it);
+  return now - slot.t0 >= dur(it);
+}
+function progress(slot, now) {
+  const it = ITEMS[slot.id];
+  if (it.kind === 'hive' && !slot.bees) return 0;
+  return Math.min(1, (now - slot.t0) / dur(it));
+}
+function yieldOf(slot) {
+  const it = ITEMS[slot.id];
+  const m = mul();
+  if (it.kind === 'hive') return { key: 'honey', n: (slot.bees || 0) * m, value: (slot.bees || 0) * HONEY_UNIT * m };
+  if (it.kind === 'horse') return { key: null, n: 0, value: it.price * HORSE_SELL * m };
+  return { key: it.id, n: m, value: it.unit * m };
+}
+function refundOf(slot, now) {
+  const it = ITEMS[slot.id];
+  if (it.kind === 'horse' && isReady(slot, now)) return it.price * HORSE_SELL * mul();
+  let v = it.price / 2;
+  if (it.kind === 'hive') v += (slot.bees || 0) * BEE_PRICE / 2;
+  return v;
+}
+
+function newGame() {
+  return { coins: 10, zone: 0, slots: ZONES.map(() => Array(SLOTS).fill(null)), kho: {}, autoSell: false, earned: 0 };
+}
+function loadGame() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return newGame();
+    const g = Object.assign(newGame(), JSON.parse(raw));
+    g.slots = ZONES.map((_, zi) => {
+      const z = (g.slots && g.slots[zi]) || [];
+      return Array.from({ length: SLOTS }, (_, si) => (z[si] && ITEMS[z[si].id]) ? z[si] : null);
+    });
+    return g;
+  } catch (e) { return newGame(); }
+}
+function clone(g) { return { ...g, slots: g.slots.map(z => z.slice()), kho: { ...g.kho } }; }
+
+// ---------- hình vẽ ----------
+function Art({ it, p = 1, bees = 0 }) {
+  const L = it.look;
+  const crop = it.kind === 'crop';
+  const k = crop ? Math.max(0, (p - 0.3) / 0.7) : 1;   // độ chín
+  const fr = 0.35 + 0.65 * k, fo = 0.35 + 0.65 * k;
+  const glow = L.glow ? <circle cx="50" cy="55" r="44" fill={L.glow} opacity={0.18 + 0.12 * k} /> : null;
+  if (crop && p < 0.3) {
+    return <svg viewBox="0 0 100 100">{glow}
+      <path d="M50 92 V74" stroke={DG} strokeWidth="3" />
+      <ellipse cx="43" cy="72" rx="8" ry="4" fill={G} transform="rotate(-25 43 72)" />
+      <ellipse cx="57" cy="72" rx="8" ry="4" fill={G} transform="rotate(25 57 72)" />
+    </svg>;
+  }
+  const gs = crop ? 0.7 + 0.3 * k : 1;
+  const sc = `translate(50 94) scale(${gs}) translate(-50 -94)`;
+  let body = null;
+  const c1 = L.c1, c2 = L.c2;
+  switch (L.s) {
+    case 'grain':
+      body = [0, 1, 2, 3, 4].map(i => {
+        const x = 30 + i * 10, tx = x + (i - 2) * 4;
+        return <g key={i}>
+          <path d={`M${x} 94 Q${x + (i - 2) * 2} 60 ${tx} 34`} stroke="#9ccc65" strokeWidth="2.5" fill="none" />
+          <ellipse cx={tx} cy="28" rx="4.5" ry="11" fill={k > .7 ? c1 : '#c5d66b'} opacity={fo} />
+        </g>;
+      });
+      break;
+    case 'bush': {
+      const pts = [[37, 50], [62, 47], [50, 64], [67, 68], [33, 70], [52, 40]];
+      const r = 7 * (L.r || 1) * fr;
+      body = <g>
+        <path d="M50 94 V70" stroke="#6d4c41" strokeWidth="4" />
+        <circle cx="35" cy="62" r="18" fill={DG} /><circle cx="65" cy="60" r="18" fill={DG} />
+        <circle cx="50" cy="46" r="20" fill={G} /><circle cx="50" cy="70" r="17" fill={G} />
+        {pts.map(([x, y], i) => L.long
+          ? <ellipse key={i} cx={x} cy={y + 6} rx={(L.thin ? 2.6 : 4.5) * fr} ry={11 * fr} fill={c1} opacity={fo} transform={`rotate(${(i % 2 ? 12 : -12)} ${x} ${y})`} />
+          : <circle key={i} cx={x} cy={y} r={r} fill={c1} opacity={fo} />)}
+      </g>;
+      break;
+    }
+    case 'big': {
+      const rx = 27 * fr, ry = 19 * fr;
+      body = <g>
+        <path d="M14 80 Q30 60 50 70 T88 66" stroke={DG} strokeWidth="3" fill="none" />
+        <ellipse cx="22" cy="62" rx="12" ry="8" fill={G} transform="rotate(-20 22 62)" />
+        <ellipse cx="80" cy="58" rx="12" ry="8" fill={G} transform="rotate(20 80 58)" />
+        <ellipse cx="52" cy="72" rx={rx} ry={ry} fill={c1} opacity={fo} />
+        {L.net
+          ? <g stroke={c2} strokeWidth="1.2" fill="none" opacity={fo * .8}>
+              <path d={`M${52 - rx * .7} ${72 - ry * .5} L${52 + rx * .7} ${72 + ry * .5} M${52 - rx * .7} ${72 + ry * .5} L${52 + rx * .7} ${72 - ry * .5} M${52 - rx} 72 H${52 + rx}`} />
+            </g>
+          : <g stroke={c2} strokeWidth="2" fill="none" opacity={fo}>
+              <ellipse cx="52" cy="72" rx={rx * .35} ry={ry} /><ellipse cx="52" cy="72" rx={rx * .7} ry={ry} />
+            </g>}
+        <path d={`M52 ${72 - ry} q2 -7 7 -8`} stroke="#5d4037" strokeWidth="3" fill="none" />
+      </g>;
+      break;
+    }
+    case 'vine': {
+      const hang = [[30, 40], [50, 46], [70, 40], [40, 62], [62, 62]];
+      body = <g>
+        <rect x="16" y="22" width="4" height="72" fill="#795548" /><rect x="80" y="22" width="4" height="72" fill="#795548" />
+        <rect x="16" y="22" width="68" height="4" fill="#8d6e63" />
+        <path d="M18 90 Q30 50 50 30 T82 26" stroke={DG} strokeWidth="2.5" fill="none" />
+        {[22, 38, 54, 70].map((x, i) => <ellipse key={i} cx={x + 4} cy={30 + (i % 2) * 4} rx="9" ry="6" fill={i % 2 ? G : DG} />)}
+        {hang.map(([x, y], i) => L.grape
+          ? <g key={i} fill={c1} opacity={fo}>{[[0, 0], [-4, 5], [4, 5], [0, 10], [-3, 14], [3, 14], [0, 18]].map(([dx, dy], j) =>
+              <circle key={j} cx={x + dx * fr} cy={y + dy * fr} r={(L.tiny ? 2.4 : 3.6) * fr} />)}</g>
+          : <ellipse key={i} cx={x} cy={y + (L.ry || 10) * fr * .6} rx={(L.rx || 5) * fr} ry={(L.ry || 10) * fr} fill={c1} opacity={fo} />)}
+      </g>;
+      break;
+    }
+    case 'myth': {
+      // trái thần thoại: quả phát sáng có vương miện, thêm chi tiết theo chủ đề khu (v)
+      const r = 20 * fr, cx = 50, cy = 62, top = cy - r, v = L.v;
+      let extra = null, fruit = <circle cx={cx} cy={cy} r={r} fill={c1} stroke={c2} strokeWidth="1.5" />;
+      if (v === 'gem') fruit = <g stroke={c2} strokeWidth="1.2">
+          <path d={`M${cx} ${cy + r} L${cx - r} ${cy - r * .2} L${cx - r * .55} ${top} L${cx + r * .55} ${top} L${cx + r} ${cy - r * .2} Z`} fill={c1} />
+          <path d={`M${cx - r} ${cy - r * .2} H${cx + r} M${cx - r * .55} ${top} L${cx - r * .25} ${cy - r * .2} L${cx} ${cy + r} L${cx + r * .25} ${cy - r * .2} L${cx + r * .55} ${top}`} fill="none" opacity=".8" /></g>;
+      else if (v === 'ring') extra = <g fill="none" stroke={c2} strokeWidth="2.2">
+          <ellipse cx={cx} cy={cy} rx={r * 1.55} ry={r * .4} transform={`rotate(-18 ${cx} ${cy})`} /></g>;
+      else if (v === 'wing') extra = <g fill={c2} opacity=".9">
+          <path d={`M${cx - r * .8} ${cy - r * .1} Q${cx - r * 1.9} ${top - r * .4} ${cx - r * 1.7} ${cy + r * .3} Q${cx - r * 1.3} ${cy} ${cx - r * .8} ${cy + r * .3} Z`} />
+          <path d={`M${cx + r * .8} ${cy - r * .1} Q${cx + r * 1.9} ${top - r * .4} ${cx + r * 1.7} ${cy + r * .3} Q${cx + r * 1.3} ${cy} ${cx + r * .8} ${cy + r * .3} Z`} /></g>;
+      else if (v === 'horn') extra = <g fill={c2} stroke="#263238" strokeWidth=".8">
+          <path d={`M${cx - r * .45} ${top + r * .3} Q${cx - r * .9} ${top - r * .5} ${cx - r * .35} ${top - r * .8} Q${cx - r * .5} ${top - r * .2} ${cx - r * .15} ${top + r * .1} Z`} />
+          <path d={`M${cx + r * .45} ${top + r * .3} Q${cx + r * .9} ${top - r * .5} ${cx + r * .35} ${top - r * .8} Q${cx + r * .5} ${top - r * .2} ${cx + r * .15} ${top + r * .1} Z`} /></g>;
+      else if (v === 'bubble') extra = <g fill="none" stroke={c2} strokeWidth="1.4">
+          <circle cx={cx + r * 1.2} cy={top} r={r * .18} /><circle cx={cx + r * 1.45} cy={top - r * .5} r={r * .12} /><circle cx={cx - r * 1.25} cy={cy - r * .3} r={r * .15} /></g>;
+      else if (v === 'cloud') extra = <g fill={c2} opacity=".85">
+          <circle cx={cx - r * .9} cy={cy + r * .7} r={r * .35} /><circle cx={cx - r * .45} cy={cy + r * .85} r={r * .4} /><circle cx={cx + r * .1} cy={cy + r * .9} r={r * .35} /></g>;
+      else if (v === 'clock') extra = <g stroke={c2} strokeWidth="2" strokeLinecap="round" fill="none">
+          <circle cx={cx} cy={cy} r={r * .62} strokeWidth="1.2" /><path d={`M${cx} ${cy} V${cy - r * .45} M${cx} ${cy} L${cx + r * .32} ${cy + r * .1}`} /></g>;
+      body = <g>
+        <path d="M50 94 V82" stroke="#6d4c41" strokeWidth="3" />
+        <ellipse cx="40" cy="89" rx="9" ry="4" fill={G} transform="rotate(-20 40 89)" />
+        <g opacity={fo}>
+          {v === 'wing' || v === 'ring' ? null : extra}
+          {v === 'wing' && extra}
+          {fruit}
+          {v === 'ring' && extra}
+          <ellipse cx={cx - r * .35} cy={cy - r * .35} rx={r * .22} ry={r * .13} fill="#fff" opacity=".55" transform={`rotate(-30 ${cx - r * .35} ${cy - r * .35})`} />
+          {k > .6 && <path d={`M${cx - r * .42} ${top + 1} L${cx - r * .42} ${top - r * .38} L${cx - r * .2} ${top - r * .16} L${cx} ${top - r * .48} L${cx + r * .2} ${top - r * .16} L${cx + r * .42} ${top - r * .38} L${cx + r * .42} ${top + 1} Z`} fill="#ffd54f" stroke="#ff8f00" strokeWidth="1" />}
+          {[[cx - r * 1.3, top - r * .2], [cx + r * 1.25, cy + r * .6], [cx + r * .9, top - r * .6]].map(([x, y], i) =>
+            <path key={i} d={`M${x} ${y - 3} L${x + 1} ${y - 1} L${x + 3} ${y} L${x + 1} ${y + 1} L${x} ${y + 3} L${x - 1} ${y + 1} L${x - 3} ${y} L${x - 1} ${y - 1} Z`} fill="#fff" opacity={.5 + .5 * k} />)}
+        </g>
+      </g>;
+      break;
+    }
+    case 'critter': {
+      const r = 21 * fr, cx = 50, cy = 62, top = cy - r;
+      const ear = L.ear, ink = '#263238';
+      let ears = null;
+      if (ear === 'point') ears = <g fill={c1} stroke={ink} strokeWidth="1.2">
+          <path d={`M${cx - r * .75} ${cy - r * .45} L${cx - r * .55} ${top - r * .55} L${cx - r * .1} ${top + r * .1} Z`} />
+          <path d={`M${cx + r * .75} ${cy - r * .45} L${cx + r * .55} ${top - r * .55} L${cx + r * .1} ${top + r * .1} Z`} /></g>;
+      else if (ear === 'round') ears = <g fill={c1} stroke={ink} strokeWidth="1.2">
+          <circle cx={cx - r * .62} cy={top + r * .2} r={r * .3} /><circle cx={cx + r * .62} cy={top + r * .2} r={r * .3} /></g>;
+      else if (ear === 'long') ears = <g fill={c1} stroke={ink} strokeWidth="1.2">
+          <ellipse cx={cx - r * .35} cy={top - r * .35} rx={r * .17} ry={r * .55} transform={`rotate(-12 ${cx - r * .35} ${top})`} />
+          <ellipse cx={cx + r * .35} cy={top - r * .35} rx={r * .17} ry={r * .55} transform={`rotate(12 ${cx + r * .35} ${top})`} /></g>;
+      else if (ear === 'leaf') ears = <g fill="#66bb6a" stroke={DG} strokeWidth="1">
+          <path d={`M${cx} ${top + 2} q-${r * .9} -${r * .5} -${r * .55} -${r * .9} q${r * .45} ${r * .1} ${r * .55} ${r * .9}`} />
+          <path d={`M${cx} ${top + 2} q${r * .9} -${r * .5} ${r * .55} -${r * .9} q-${r * .45} ${r * .1} -${r * .55} ${r * .9}`} /></g>;
+      else if (ear === 'flame') ears = <g>
+          <path d={`M${cx - r * .5} ${top + 4} Q${cx - r * .6} ${top - r * .5} ${cx - r * .15} ${top - r * .7} Q${cx - r * .05} ${top - r * .2} ${cx} ${top - r * .9} Q${cx + r * .25} ${top - r * .3} ${cx + r * .3} ${top - r * .6} Q${cx + r * .7} ${top - r * .2} ${cx + r * .5} ${top + 4} Z`} fill={c2} />
+          <path d={`M${cx - r * .25} ${top + 4} Q${cx - r * .15} ${top - r * .35} ${cx} ${top - r * .5} Q${cx + r * .2} ${top - r * .25} ${cx + r * .25} ${top + 4} Z`} fill="#fff" opacity=".7" /></g>;
+      else if (ear === 'fin') ears = <g fill={c2} stroke={ink} strokeWidth="1">
+          <path d={`M${cx - r * .95} ${cy} q-${r * .55} -${r * .45} -${r * .35} -${r * .85} q${r * .35} ${r * .25} ${r * .55} ${r * .55} Z`} />
+          <path d={`M${cx + r * .95} ${cy} q${r * .55} -${r * .45} ${r * .35} -${r * .85} q-${r * .35} ${r * .25} -${r * .55} ${r * .55} Z`} />
+          <path d={`M${cx - r * .2} ${top + 2} q${r * .2} -${r * .6} ${r * .5} -${r * .5} q-${r * .05} ${r * .3} -${r * .1} ${r * .55} Z`} /></g>;
+      else if (ear === 'antenna') ears = <g stroke={ink} strokeWidth="1.6" fill={c2}>
+          <path d={`M${cx - r * .3} ${top + 3} Q${cx - r * .45} ${top - r * .35} ${cx - r * .7} ${top - r * .5}`} fill="none" />
+          <path d={`M${cx + r * .3} ${top + 3} Q${cx + r * .45} ${top - r * .35} ${cx + r * .7} ${top - r * .5}`} fill="none" />
+          <circle cx={cx - r * .7} cy={top - r * .5} r={r * .14} /><circle cx={cx + r * .7} cy={top - r * .5} r={r * .14} /></g>;
+      else if (ear === 'horn') ears = <path d={`M${cx - r * .14} ${top + 3} L${cx} ${top - r * .85} L${cx + r * .14} ${top + 3} Z`} fill={c2} stroke={ink} strokeWidth="1" />;
+      else if (ear === 'horn2') ears = <g fill={c2} stroke={ink} strokeWidth="1">
+          <path d={`M${cx - r * .5} ${top + r * .25} q-${r * .25} -${r * .5} -${r * .05} -${r * .75} q${r * .05} ${r * .4} ${r * .3} ${r * .6} Z`} />
+          <path d={`M${cx + r * .5} ${top + r * .25} q${r * .25} -${r * .5} ${r * .05} -${r * .75} q-${r * .05} ${r * .4} -${r * .3} ${r * .6} Z`} /></g>;
+      else if (ear === 'wing') ears = <g fill={c1} stroke={ink} strokeWidth="1.2">
+          <path d={`M${cx - r * .8} ${cy - r * .2} L${cx - r * 1.45} ${top - r * .1} L${cx - r * 1.2} ${cy - r * .35} L${cx - r * 1.5} ${cy + r * .05} Z`} />
+          <path d={`M${cx + r * .8} ${cy - r * .2} L${cx + r * 1.45} ${top - r * .1} L${cx + r * 1.2} ${cy - r * .35} L${cx + r * 1.5} ${cy + r * .05} Z`} /></g>;
+      else if (ear === 'spike') ears = <g fill={c2} stroke={ink} strokeWidth="1">
+          {[-.55, -.18, .18, .55].map((d, i) => <path key={i} d={`M${cx + r * d - r * .16} ${top + r * .2 + Math.abs(d) * r * .3} L${cx + r * d * 1.2} ${top - r * .4 + Math.abs(d) * r * .3} L${cx + r * d + r * .16} ${top + r * .2 + Math.abs(d) * r * .3} Z`} />)}</g>;
+      body = <g>
+        <path d="M50 94 V82" stroke="#6d4c41" strokeWidth="3" />
+        <ellipse cx="40" cy="89" rx="9" ry="4" fill={G} transform="rotate(-20 40 89)" />
+        <g opacity={fo}>
+          {ears}
+          <circle cx={cx} cy={cy} r={r} fill={c1} stroke={ink} strokeWidth="1.4" />
+          <ellipse cx={cx} cy={cy + r * .35} rx={r * .55} ry={r * .4} fill="#fff" opacity=".35" />
+          {k > .6 && <g>
+            <circle cx={cx - r * .38} cy={cy - r * .1} r={r * .14} fill={ink} /><circle cx={cx + r * .38} cy={cy - r * .1} r={r * .14} fill={ink} />
+            <circle cx={cx - r * .33} cy={cy - r * .16} r={r * .05} fill="#fff" /><circle cx={cx + r * .43} cy={cy - r * .16} r={r * .05} fill="#fff" />
+            <ellipse cx={cx - r * .62} cy={cy + r * .2} rx={r * .14} ry={r * .09} fill={c2} opacity=".9" />
+            <ellipse cx={cx + r * .62} cy={cy + r * .2} rx={r * .14} ry={r * .09} fill={c2} opacity=".9" />
+            <path d={`M${cx - r * .14} ${cy + r * .18} q${r * .07} ${r * .1} ${r * .14} 0 q${r * .07} ${r * .1} ${r * .14} 0`} stroke={ink} strokeWidth="1.3" fill="none" strokeLinecap="round" />
+          </g>}
+          {L.stars && [[cx - r * 1.1, top], [cx + r * 1.15, top + r * .4], [cx - r * .9, cy + r * .9]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r="1.6" fill="#fff" />)}
+        </g>
+      </g>;
+      break;
+    }
+    case 'power': {
+      const r = 22 * fr;
+      body = <g>
+        <path d="M50 94 V80" stroke="#6d4c41" strokeWidth="3" />
+        <ellipse cx="40" cy="88" rx="9" ry="4" fill={G} transform="rotate(-20 40 88)" />
+        <circle cx="50" cy={60} r={r} fill={c1} opacity={fo} stroke={c2} strokeWidth="1.5" />
+        <g stroke={c2} strokeWidth="2.2" fill="none" opacity={fo} strokeLinecap="round">
+          <path d={`M${50 - r * .55} ${60 - r * .1} q${r * .2} ${-r * .45} ${r * .5} ${-r * .15} t${r * .5} ${r * .1}`} />
+          <path d={`M${50 - r * .6} ${60 + r * .35} q${r * .25} ${-r * .4} ${r * .55} ${-r * .1} t${r * .55} ${r * .05}`} />
+          <circle cx={50 + r * .35} cy={60 - r * .45} r={r * .12} />
+        </g>
+        <path d={`M50 ${60 - r} q-2 -8 4 -12`} stroke="#5d4037" strokeWidth="3" fill="none" />
+        <path d={`M53 ${60 - r - 9} q9 -6 14 1 q-8 4 -14 -1`} fill={G} />
+      </g>;
+      break;
+    }
+    case 'tree':
+    case 'palm': {
+      if (L.s === 'palm') {
+        body = <g>
+          <path d="M48 94 Q44 60 52 30" stroke="#8d6e63" strokeWidth="7" fill="none" />
+          {[-60, -25, 10, 45, 80, 120].map((a, i) => <ellipse key={i} cx="52" cy="30" rx="26" ry="6" fill={i % 2 ? G : DG} transform={`rotate(${a} 52 30) translate(20 0)`} />)}
+          {[[46, 36], [56, 37], [51, 42]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r={6 * fr} fill={c1} opacity={fo} />)}
+        </g>;
+        break;
+      }
+      const leaf = L.leaf || DG, leaf2 = L.leaf ? L.leaf : G;
+      const pts = [[36, 36], [58, 28], [68, 48], [42, 54], [54, 44], [30, 50]];
+      const r = 5.5 * (L.r || 1) * fr;
+      body = <g>
+        <path d="M46 94 L48 56 L52 56 L54 94 Z" fill="#6d4c41" />
+        <circle cx="50" cy="38" r="26" fill={leaf} /><circle cx="31" cy="48" r="17" fill={leaf2} /><circle cx="69" cy="48" r="17" fill={leaf2} />
+        {L.stars && [[30, 30], [70, 26], [62, 58], [38, 60]].map(([x, y], i) => <circle key={'s' + i} cx={x} cy={y} r="1.6" fill="#fff" />)}
+        {pts.map(([x, y], i) => L.oval
+          ? <ellipse key={i} cx={x} cy={y} rx={r * .75} ry={r * 1.25} fill={c1} opacity={fo} />
+          : <circle key={i} cx={x} cy={y} r={r} fill={c1} opacity={fo} stroke={L.spiky ? '#558b2f' : 'none'} strokeWidth={L.spiky ? 2 : 0} strokeDasharray={L.spiky ? '1.5 1.5' : 'none'} />)}
+      </g>;
+      break;
+    }
+    case 'root': {
+      const leaf = L.leaf || G;
+      body = <g>
+        {[-40, -20, 0, 20, 40].map((a, i) => L.carrot
+          ? <path key={i} d="M50 70 L50 30" stroke={leaf} strokeWidth="3" transform={`rotate(${a} 50 70)`} />
+          : <ellipse key={i} cx="50" cy={L.tall ? 40 : 50} rx="5" ry={L.tall ? 26 : 18} fill={i % 2 ? leaf : (L.leaf || DG)} transform={`rotate(${a} 50 70)`} />)}
+        <ellipse cx="50" cy="86" rx="34" ry="8" fill="rgba(0,0,0,.18)" />
+        {L.carrot
+          ? <path d={`M${50 - 11 * fr} 72 L${50 + 11 * fr} 72 L50 ${72 + 22 * fr} Z`} fill={c1} opacity={fo} />
+          : <ellipse cx="50" cy="76" rx={15 * fr} ry={11 * fr} fill={c1} opacity={fo} />}
+      </g>;
+      break;
+    }
+    case 'leafy': {
+      body = <g>
+        {[0, 45, 90, 135, 180, 225, 270, 315].map((a, i) =>
+          <ellipse key={i} cx="50" cy={L.fine ? 42 : 46} rx={L.fine ? 5 : 11} ry="20" fill={i % 2 ? c1 : c2} opacity={.75 + .25 * k} transform={`rotate(${a} 50 64)`} />)}
+        <circle cx="50" cy="64" r="8" fill={c2} />
+      </g>;
+      break;
+    }
+    case 'cabbage':
+      body = <g>
+        <circle cx="50" cy="64" r={28} fill={DG} />
+        <circle cx="50" cy="64" r={22 * fr} fill={c1} opacity={fo} />
+        <circle cx="50" cy="64" r={14 * fr} fill={c2} opacity={fo} />
+        <path d={`M50 ${64 - 14 * fr} V${64 + 14 * fr}`} stroke={c1} strokeWidth="1.5" />
+      </g>;
+      break;
+    case 'flower': {
+      const heads = L.n === 1 ? [[50, 34]] : [[32, 46], [52, 30], [70, 48]];
+      const pr = (L.big ? 1.5 : L.small ? .75 : 1) * fr;
+      body = <g>
+        {heads.map(([x, y], i) => <path key={'st' + i} d={`M50 94 Q${(x + 50) / 2} 70 ${x} ${y}`} stroke={DG} strokeWidth="3" fill="none" />)}
+        <ellipse cx="40" cy="76" rx="9" ry="4" fill={G} transform="rotate(-30 40 76)" />
+        <ellipse cx="60" cy="72" rx="9" ry="4" fill={G} transform="rotate(30 60 72)" />
+        {heads.map(([x, y], i) => <g key={i} opacity={fo}>
+          {[0, 45, 90, 135, 180, 225, 270, 315].map(a =>
+            <ellipse key={a} cx={x} cy={y - 8 * pr} rx={4 * pr} ry={8 * pr} fill={c1} transform={`rotate(${a} ${x} ${y})`} />)}
+          <circle cx={x} cy={y} r={5 * pr} fill={c2} />
+        </g>)}
+      </g>;
+      break;
+    }
+    case 'mush':
+      body = <g>
+        {[[34, 80, .8], [62, 78, 1], [48, 86, .7]].map(([x, y, s], i) => <g key={i}>
+          <rect x={x - 4 * s} y={y - 14 * s} width={8 * s} height={14 * s} rx="3" fill="#f5ecd7" />
+          <path d={`M${x - 14 * s * fr} ${y - 13 * s} Q${x} ${y - 13 * s - 20 * s * fr} ${x + 14 * s * fr} ${y - 13 * s} Z`} fill={c1} opacity={fo} />
+        </g>)}
+      </g>;
+      break;
+    case 'shoot':
+      body = <g>
+        {[[36, .8], [60, 1]].map(([x, s], i) => <g key={i} opacity={fo}>
+          <path d={`M${x - 10 * s} 92 L${x} ${92 - 46 * s * fr} L${x + 10 * s} 92 Z`} fill={c1} />
+          <path d={`M${x - 7 * s} 80 L${x + 7 * s} 76 M${x - 5 * s} 68 L${x + 5 * s} 64`} stroke={c2} strokeWidth="2" />
+        </g>)}
+      </g>;
+      break;
+    case 'sprout':
+      body = <g>
+        <rect x="16" y="70" width="68" height="20" rx="6" fill="#8d6e63" />
+        {Array.from({ length: 11 }, (_, i) => {
+          const x = 22 + i * 5.6, h = 22 + (i * 7 % 13);
+          return <g key={i} opacity={fo}>
+            <path d={`M${x} 72 Q${x + 3} ${72 - h / 2} ${x + 1} ${72 - h * fr}`} stroke={c1} strokeWidth="2.5" fill="none" />
+            <ellipse cx={x + 1} cy={72 - h * fr} rx="2.6" ry="3.4" fill={c2} />
+          </g>;
+        })}
+      </g>;
+      break;
+    case 'pond':
+      body = <g>
+        <ellipse cx="50" cy="64" rx="40" ry="26" fill="#0277bd" opacity=".55" />
+        <path d="M22 60 q6 -4 12 0 M60 78 q6 -4 12 0" stroke="#e1f5fe" strokeWidth="1.5" fill="none" />
+        {[[44, 58, 1], [66, 68, -1]].map(([x, y, d], i) => <g key={i} opacity={fo} transform={`translate(${x} ${y}) scale(${d * fr} ${fr})`}>
+          <ellipse cx="0" cy="0" rx="12" ry="6" fill={c1} />
+          <path d="M10 0 L18 -6 L18 6 Z" fill={c1} />
+          <circle cx="-7" cy="-1.5" r="1.4" fill="#222" />
+          <path d="M-3 -5 Q0 0 -3 5 M2 -5 Q5 0 2 5" stroke="#fff" strokeWidth="1" fill="none" opacity=".7" />
+        </g>)}
+      </g>;
+      break;
+    case 'bird': {
+      const ny = L.neck ? 44 - 24 * L.neck : 44;
+      body = <g>
+        <path d="M46 76 V90 M58 76 V90" stroke="#ff8f00" strokeWidth="3" />
+        <ellipse cx="54" cy="64" rx="24" ry="17" fill={c1} stroke="rgba(0,0,0,.2)" />
+        <ellipse cx="60" cy="62" rx="12" ry="8" fill="rgba(0,0,0,.1)" />
+        {L.neck ? <path d={`M38 58 L${32} ${ny + 6}`} stroke={c1} strokeWidth={L.neck > .8 ? 6 : 9} strokeLinecap="round" /> : null}
+        <circle cx="32" cy={ny} r="11" fill={L.neck > .8 ? c2 : c1} stroke="rgba(0,0,0,.2)" />
+        {L.flat
+          ? <ellipse cx="19" cy={ny + 2} rx="7" ry="3.5" fill={c2} />
+          : <path d={`M22 ${ny} L14 ${ny + 3} L22 ${ny + 5} Z`} fill="#ffb300" />}
+        {!L.flat && !L.neck ? <path d={`M28 ${ny - 10} q3 -6 6 0 q3 -6 6 1`} fill={c2} /> : null}
+        <circle cx="29" cy={ny - 2} r="1.8" fill="#222" />
+      </g>;
+      break;
+    }
+    case 'quad':
+      body = <g>
+        {[30, 40, 64, 74].map(x => <rect key={x} x={x} y="64" width="6" height="26" rx="2" fill={c1} stroke="rgba(0,0,0,.25)" />)}
+        <ellipse cx="54" cy="58" rx="30" ry="15" fill={c1} stroke="rgba(0,0,0,.25)" />
+        {L.spots && <g fill={c2}><circle cx="48" cy="54" r="6" /><circle cx="66" cy="60" r="5" /><circle cx="58" cy="50" r="3.5" /></g>}
+        <path d="M84 54 q8 8 4 20" stroke={c2} strokeWidth="3" fill="none" />
+        <path d="M30 52 L20 34" stroke={c1} strokeWidth="12" strokeLinecap="round" />
+        <ellipse cx="16" cy="34" rx="10" ry="7" fill={c1} stroke="rgba(0,0,0,.25)" transform="rotate(30 16 34)" />
+        {L.mane && <path d="M24 30 Q30 38 32 50" stroke={c2} strokeWidth="5" fill="none" />}
+        {L.spots && <path d="M14 26 l-4 -6 M22 26 l3 -6" stroke="#bdbdbd" strokeWidth="2.5" />}
+        <circle cx="14" cy="32" r="1.8" fill="#222" />
+      </g>;
+      break;
+    case 'dino':
+      body = <g>
+        {L.wings && <g fill={c2} opacity=".9"><path d="M48 50 L30 14 L44 26 L50 12 L58 30 L72 22 Z" /></g>}
+        <path d="M78 66 Q94 70 96 84" stroke={c1} strokeWidth="9" fill="none" strokeLinecap="round" />
+        {[40, 60].map(x => <rect key={x} x={x} y="66" width="8" height="24" rx="3" fill={c1} />)}
+        <ellipse cx="56" cy="62" rx="26" ry="16" fill={c1} />
+        {[44, 54, 64, 74].map(x => <path key={x} d={`M${x - 5} ${50 + (x - 44) / 6} L${x} ${40 + (x - 44) / 6} L${x + 5} ${50 + (x - 44) / 6} Z`} fill={c2} />)}
+        <path d="M36 56 Q28 40 24 26" stroke={c1} strokeWidth="10" fill="none" strokeLinecap="round" />
+        <ellipse cx="20" cy="24" rx="11" ry="7" fill={c1} />
+        {L.wings && <path d="M22 17 l-2 -8 M27 18 l2 -8" stroke={c2} strokeWidth="2.5" />}
+        <circle cx="17" cy="22" r="1.8" fill={L.wings ? '#ffeb3b' : '#222'} />
+      </g>;
+      break;
+    case 'hive':
+      body = <g>
+        <path d="M50 18 V26" stroke="#6d4c41" strokeWidth="3" />
+        {[[30, 32], [36, 44], [40, 56], [36, 68], [28, 80]].map(([rx, y], i) => <ellipse key={i} cx="50" cy={y} rx={rx} ry="8" fill={i % 2 ? c1 : '#ffca28'} stroke="#a1700b" />)}
+        <ellipse cx="50" cy="64" rx="6" ry="5" fill="#3e2723" />
+        {Array.from({ length: Math.min(bees, 5) }, (_, i) => <Bee key={i} x={20 + i * 15} y={i % 2 ? 26 : 90} s={.7} />)}
+      </g>;
+      break;
+    case 'bee':
+      body = <Bee x={50} y={56} s={2.2} />;
+      break;
+    default: body = null;
+  }
+  return <svg viewBox="0 0 100 100">{glow}<g transform={sc}>{body}</g></svg>;
+}
+function Bee({ x, y, s }) {
+  return <g transform={`translate(${x} ${y}) scale(${s})`}>
+    <ellipse cx="-2" cy="-6" rx="5" ry="3.5" fill="#e3f2fd" opacity=".9" />
+    <ellipse cx="4" cy="-6" rx="5" ry="3.5" fill="#e3f2fd" opacity=".9" />
+    <ellipse cx="0" cy="0" rx="9" ry="6" fill="#ffd600" />
+    <path d="M-3 -5.6 V5.6 M3 -5 V5" stroke="#212121" strokeWidth="2.4" />
+    <circle cx="-9" cy="0" r="3" fill="#212121" />
+  </g>;
+}
+
+function tileClass(it) {
+  if (it.look.s === 'pond') return 'water';
+  if (['egg', 'milk', 'horse', 'hive', 'bee'].includes(it.kind)) return 'grass';
+  return 'soil';
+}
+function infoLine(it) {
+  switch (it.kind) {
+    case 'crop': return `Thu ${fmt(it.unit * mul())} xu / ${tsec(it)} giây`;
+    case 'egg': return `Đẻ ${mul()} trứng ${fmt(it.unit * mul())} xu / ${tsec(it)} giây`;
+    case 'milk': return `Cho sữa ${fmt(it.unit * mul())} xu / ${tsec(it)} giây`;
+    case 'horse': return `Lớn sau ${tsec(it)} giây, bán ${fmt(it.price * HORSE_SELL * mul())} xu`;
+    case 'hive': return `Nuôi tối đa ${HIVE_MAX} con ong`;
+    case 'bee': return `Mật ${fmt(HONEY_UNIT * mul())} xu / con / ${tsec(ITEMS['to-ong'])} giây, cần tổ ong`;
+  }
+  return '';
+}
+
+// ---------- game ----------
+function App() {
+  const [g, setG] = useState(loadGame);
+  const gRef = useRef(g);
+  const [now, setNow] = useState(Date.now());
+  const [sel, setSel] = useState(null);        // chỉ số ô đang chọn ở khu hiện tại
+  const [modal, setModal] = useState(null);    // 'zones' | 'kho'
+  const [toast, setToast] = useState(null);
+  const admin = GameAdmin.useAdmin();
+  const [floaters, setFloaters] = useState([]);
+  const toastTimer = useRef(null);
+
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 250); return () => clearInterval(id); }, []);
+  useEffect(() => {
+    const id = setTimeout(() => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(g)); } catch (e) {} }, 300);
+    return () => clearTimeout(id);
+  }, [g]);
+  useEffect(() => {
+    const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(gRef.current)); } catch (e) {} };
+    window.addEventListener('beforeunload', save);
+    return () => window.removeEventListener('beforeunload', save);
+  }, []);
+
+  function commit(fn) {
+    const n = clone(gRef.current);
+    const r = fn(n, Date.now());
+    gRef.current = n;
+    setG(n);
+    return r;
+  }
+  function say(msg) {
+    setToast(msg);
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 1800);
+  }
+  function float(zi, si, text) {
+    const key = Math.random().toString(36).slice(2);
+    setFloaters(f => [...f, { key, zi, si, text }]);
+    setTimeout(() => setFloaters(f => f.filter(x => x.key !== key)), 900);
+  }
+
+  TURBO = admin;
+  // Khu bí ẩn (secret) chỉ vào được khi bật admin; tắt admin thì về khu 1
+  const lockedHere = !admin && ZONES[g.zone].secret;
+  useEffect(() => { if (lockedHere) commit(n => { n.zone = 0; }); }, [lockedHere]);
+  const zi = lockedHere ? 0 : g.zone;
+  const zone = ZONES[zi];
+  const slots = g.slots[zi];
+  const hives = slots.map((s, i) => [s, i]).filter(([s]) => s && s.id === 'to-ong');
+
+  function collectInto(n, z, i, t) {
+    const s = n.slots[z][i];
+    const y = yieldOf(s);
+    if (!y.key || !y.n) return 0;
+    if (n.autoSell) n.coins += y.value; else n.kho[y.key] = (n.kho[y.key] || 0) + y.n;
+    n.earned += y.value;
+    n.slots[z][i] = { ...s, t0: t };
+    return y.value;
+  }
+
+  function buy(it) {
+    if (it.kind === 'bee') return addBee();
+    const r = commit((n) => {
+      if (n.coins < it.price) return 'Chưa đủ xu';
+      const z = n.slots[n.zone];
+      let i = (sel != null && !z[sel]) ? sel : z.indexOf(null);
+      if (i < 0) return 'Khu này hết ô trống';
+      n.coins -= it.price;
+      z[i] = { id: it.id, t0: Date.now(), ...(it.kind === 'hive' ? { bees: 0 } : {}) };
+      return i;
+    });
+    if (typeof r === 'string') say(r); else { setSel(r); float(zi, r, '-' + fmt(it.price)); }
+  }
+  function addBee(hiveIdx) {
+    const r = commit((n, t) => {
+      const z = n.slots[n.zone];
+      let i = hiveIdx;
+      if (i == null && sel != null && z[sel] && z[sel].id === 'to-ong' && z[sel].bees < HIVE_MAX) i = sel;
+      if (i == null) i = z.findIndex(s => s && s.id === 'to-ong' && s.bees < HIVE_MAX);
+      if (i < 0 || i == null) return z.some(s => s && s.id === 'to-ong') ? 'Tổ ong đã đầy' : 'Cần mua tổ ong trước';
+      if (z[i].bees >= HIVE_MAX) return 'Tổ ong đã đầy';
+      if (n.coins < BEE_PRICE) return 'Chưa đủ xu';
+      n.coins -= BEE_PRICE;
+      z[i] = { ...z[i], bees: z[i].bees + 1, t0: z[i].bees ? z[i].t0 : t };
+      return i;
+    });
+    if (typeof r === 'string') say(r); else float(zi, r, '+1 ong');
+  }
+  function clickTile(i) {
+    const s = slots[i];
+    if (s && ITEMS[s.id].kind !== 'horse' && isReady(s, Date.now())) {
+      const v = commit((n, t) => collectInto(n, n.zone, i, t));
+      if (v) float(zi, i, '+' + fmt(v));
+    }
+    setSel(i);
+  }
+  function harvestAll() {
+    const list = [];
+    commit((n, t) => {
+      n.slots[n.zone].forEach((s, i) => {
+        if (s && ITEMS[s.id].kind !== 'horse' && isReady(s, t)) {
+          const v = collectInto(n, n.zone, i, t);
+          if (v) list.push([i, v]);
+        }
+      });
+    });
+    if (!list.length) say('Chưa có gì để thu hoạch');
+    list.forEach(([i, v]) => float(zi, i, '+' + fmt(v)));
+  }
+  function removeAt(i) {
+    const s = slots[i];
+    if (!s) return;
+    const it = ITEMS[s.id];
+    const v = refundOf(s, Date.now());
+    const horseSale = it.kind === 'horse' && isReady(s, Date.now());
+    if (!horseSale && !confirm(`Dỡ bỏ ${it.name}? Bạn nhận lại ${fmt(v)} xu (một nửa giá).`)) return;
+    commit((n) => { n.coins += v; n.earned += horseSale ? v : 0; n.slots[n.zone][i] = null; });
+    float(zi, i, '+' + fmt(v));
+  }
+  function sellKho(key) {
+    let total = 0;
+    commit((n) => {
+      const keys = key ? [key] : Object.keys(n.kho);
+      keys.forEach(k => { const q = n.kho[k] || 0; if (PRODUCTS[k]) total += q * PRODUCTS[k].unit; delete n.kho[k]; });
+      n.coins += total;
+    });
+    if (total) say(`Bán được ${fmt(total)} xu`);
+  }
+  function setZone(z) { commit(n => { n.zone = z; }); setSel(null); setModal(null); }
+  function reset() {
+    if (!confirm('Chơi lại từ đầu? Mọi thứ sẽ bị xoá.')) return;
+    const n = newGame(); gRef.current = n; setG(n); setSel(null);
+  }
+
+  const khoEntries = Object.entries(g.kho).filter(([k, q]) => q > 0 && PRODUCTS[k]);
+  const khoCount = khoEntries.reduce((a, [, q]) => a + q, 0);
+  const khoValue = khoEntries.reduce((a, [k, q]) => a + q * PRODUCTS[k].unit, 0);
+  const readyHere = slots.filter(s => s && ITEMS[s.id].kind !== 'horse' && isReady(s, now)).length;
+  const used = slots.filter(Boolean).length;
+  const selSlot = sel != null ? slots[sel] : null;
+
+  return <div className="wrap">
+    <div className="top">
+      <div className="brand">
+        <h1>Nông Trại 33 Khu</h1>
+        <small>Trồng cây, nuôi con vật, bán nông sản để mở rộng</small>
+      </div>
+      {window.self === window.top && <a className="back" href="./">Về Game Hub</a>}
+      <div className="coins" title="Số xu"><span className="coin"></span>{fmt(g.coins)} xu</div>
+    </div>
+
+    <div className="bar">
+      <div className="zone-title">{zone.name}<span>{zone.sub} · {used}/{SLOTS} ô</span></div>
+      <button className="btn primary" onClick={() => setModal('zones')}>Chuyển khu</button>
+      <button className="btn" onClick={harvestAll} disabled={!readyHere}>Thu hoạch hết{readyHere ? ` (${readyHere})` : ''}</button>
+      <button className="btn" onClick={() => setModal('kho')}>Kho: {khoCount} món · {fmt(khoValue)} xu</button>
+      <label className="toggle"><input type="checkbox" checked={g.autoSell} onChange={e => commit(n => { n.autoSell = e.target.checked; })} />Tự bán khi thu</label>
+    </div>
+
+    <div className="main">
+      <div className="field">
+        {slots.map((s, i) => {
+          const fl = floaters.filter(f => f.zi === zi && f.si === i);
+          if (!s) return <button key={i} className={'tile empty' + (sel === i ? ' sel' : '')} onClick={() => setSel(i)} title="Ô trống">
+            <span className="plus">+</span>
+            {fl.map(f => <span key={f.key} className="floater">{f.text}</span>)}
+          </button>;
+          const it = ITEMS[s.id];
+          const p = progress(s, now);
+          const rd = isReady(s, now);
+          const y = yieldOf(s);
+          return <button key={i} className={`tile ${tileClass(it)}` + (sel === i ? ' sel' : '') + (rd ? ' ready' : '')} onClick={() => clickTile(i)} title={it.name}>
+            <Art it={it} p={p} bees={s.bees || 0} />
+            {it.kind === 'hive' && <span className="cnt">{s.bees}/{HIVE_MAX}</span>}
+            {rd ? <span className="badge">{it.kind === 'horse' ? 'Bán được' : '+' + fmt(y.value)}</span>
+              : (it.kind !== 'hive' || s.bees > 0) && <span className="prog"><i style={{ width: (p * 100) + '%' }} /></span>}
+            {fl.map(f => <span key={f.key} className="floater">{f.text}</span>)}
+          </button>;
+        })}
+      </div>
+
+      <div className="side">
+        {sel != null && <div className="card">
+          {selSlot ? (() => {
+            const it = ITEMS[selSlot.id];
+            const rd = isReady(selSlot, now);
+            const left = dur(it) - (now - selSlot.t0);
+            const y = yieldOf(selSlot);
+            return <div className="detail">
+              <div className={'ic tile ' + tileClass(it)}><Art it={it} p={progress(selSlot, now)} bees={selSlot.bees || 0} /></div>
+              <div>
+                <b>{it.name}</b> <span style={{ color: 'var(--muted)', fontSize: 12.5 }}>ô {sel + 1}</span>
+                {it.kind === 'hive' && <p>Ong: <b>{selSlot.bees}/{HIVE_MAX}</b></p>}
+                {it.kind === 'horse'
+                  ? <p>{rd ? <b>Ngựa đã lớn, bán được {fmt(y.value)} xu</b> : <>Đang lớn, còn <b>{secs(left)}</b></>}</p>
+                  : it.kind === 'hive' && !selSlot.bees ? <p>Mua ong để bắt đầu lấy mật</p>
+                  : <p>{rd ? <b>Đã sẵn sàng, bấm vào ô để thu</b> : <>Còn <b>{secs(left)}</b></>} · mỗi lần {fmt(y.value)} xu</p>}
+                <div className="acts">
+                  {rd && it.kind !== 'horse' && <button className="btn small primary" onClick={() => clickTile(sel)}>Thu hoạch</button>}
+                  {it.kind === 'horse' && rd && <button className="btn small primary" onClick={() => removeAt(sel)}>Bán ngựa {fmt(y.value)} xu</button>}
+                  {it.kind === 'hive' && <button className="btn small" disabled={selSlot.bees >= HIVE_MAX || g.coins < BEE_PRICE} onClick={() => addBee(sel)}>Thêm ong ({fmt(BEE_PRICE)})</button>}
+                  {!(it.kind === 'horse' && rd) && <button className="btn small danger" onClick={() => removeAt(sel)}>Dỡ bỏ</button>}
+                </div>
+              </div>
+            </div>;
+          })() : <div className="empty-note">Ô {sel + 1} đang trống. Bấm "Mua" ở cửa hàng để đặt vào ô này.</div>}
+        </div>}
+
+        <div className="card">
+          <h3>Cửa hàng {zone.name}<small>giá đất / con</small></h3>
+          <div className="shop">
+            {zone.items.map(it => {
+              const can = g.coins >= it.price;
+              const noHive = it.kind === 'bee' && !hives.length;
+              return <div className="row" key={it.id}>
+                <div className={'ic tile ' + tileClass(it)}><Art it={it} p={1} bees={3} /></div>
+                <div>
+                  <b>{it.name}</b>
+                  <div className="meta">{infoLine(it)}</div>
+                  <div className={'price' + (can ? '' : ' no')}><span className="coin sm"></span> {fmt(it.price)} xu</div>
+                </div>
+                <button className="btn small" disabled={!can || noHive || (it.kind !== 'bee' && used >= SLOTS)} onClick={() => buy(it)}>Mua</button>
+              </div>;
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <details className="help">
+      <summary>Cách chơi</summary>
+      <ul>
+        <li>Bắt đầu với 10 xu. Mua đất trồng cây hoặc mua con vật ở cửa hàng, mỗi khu có {SLOTS} ô.</li>
+        <li>Cây chín thì bấm vào ô để thu hoạch, cây tự mọc lại. Rau củ quả bán được 1/10 giá đất.</li>
+        <li>Con vật đẻ trứng: {EGG_T} giây một quả. Ong: {HONEY_T} giây thu mật một lần (cần tổ ong). Ngựa nuôi lớn rồi bán giá gấp 1.2 lần.</li>
+        <li>Nông sản vào kho, mở Kho để bán. Bật "Tự bán khi thu" để nhận xu ngay.</li>
+        <li>Muốn chuyển khu thì bấm "Chuyển khu" rồi chọn khu. Cây ở khu khác vẫn lớn trong lúc bạn đi vắng.</li>
+      </ul>
+    </details>
+    <div className="foot">
+      <span>Tổng đã kiếm: {fmt(g.earned)} xu</span>
+      {admin && <span className="turbo-on">Admin: nhanh hơn {TURBO_SPEED} lần, thu nhập x{TURBO_MUL}</span>}
+      <button className="btn small danger" onClick={reset}>Chơi lại từ đầu</button>
+    </div>
+
+    {modal === 'zones' && <div className="modal-bg" onClick={() => setModal(null)}>
+      <div className="modal" onClick={e => e.stopPropagation()}>
+        <h2>Chọn khu<button className="btn small" onClick={() => setModal(null)}>Đóng</button></h2>
+        <div className="zones">
+          {ZONES.map((z, i) => {
+            if (z.secret && !admin) return null;
+            const zs = g.slots[i];
+            const u = zs.filter(Boolean).length;
+            const r = zs.filter(s => s && ITEMS[s.id].kind !== 'horse' && isReady(s, now)).length;
+            const prices = z.items.map(it => it.price);
+            return <button key={i} className={'zcard' + (i === zi ? ' cur' : '') + (z.secret ? ' secret' : '')} onClick={() => setZone(i)}>
+              <b>{z.name}</b>
+              <span className="s">{z.sub}</span>
+              <span className="s">Giá từ {fmt(Math.min(...prices))} đến {fmt(Math.max(...prices))} xu</span>
+              <span className="r">{u}/{SLOTS} ô{r ? <> · <span className="ready">{r} ô chờ thu</span></> : null}{i === zi ? ' · đang ở đây' : ''}</span>
+            </button>;
+          })}
+          {!admin && <button className="zcard secret" onClick={() => GameAdmin.open()}>
+            <b>Khu 28 đến 33</b>
+            <span className="s">Khu bí ẩn, đang khoá</span>
+            <span className="r">Cần mật khẩu admin để vào</span>
+          </button>}
+        </div>
+      </div>
+    </div>}
+
+    {modal === 'kho' && <div className="modal-bg" onClick={() => setModal(null)}>
+      <div className="modal" onClick={e => e.stopPropagation()}>
+        <h2>Kho nông sản<button className="btn small" onClick={() => setModal(null)}>Đóng</button></h2>
+        {khoEntries.length ? <>
+          {khoEntries.map(([k, q]) => <div className="kho-row" key={k}>
+            <span>{PRODUCTS[k].name} <span className="q">× {fmt(q)} · {fmt(PRODUCTS[k].unit)} xu/món</span></span>
+            <b>{fmt(q * PRODUCTS[k].unit)} xu</b>
+            <button className="btn small" onClick={() => sellKho(k)}>Bán</button>
+          </div>)}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
+            <button className="btn primary" onClick={() => sellKho(null)}>Bán tất cả · {fmt(khoValue)} xu</button>
+          </div>
+        </> : <div className="empty-note">Kho đang trống. Thu hoạch cây và trứng để có hàng bán.</div>}
+      </div>
+    </div>}
+
+    {toast && <div className="toast">{toast}</div>}
+  </div>;
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>

@@ -1,0 +1,1715 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Giải Rubik — Game Hub</title>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    :root {
+      --bg: #0d1220; --panel: #151c2c; --panel2: #1c2538; --line: rgba(255,255,255,.08); --line2: rgba(255,255,255,.16);
+      --text: #e9edf5; --muted: #8b95aa; --accent: #ffd60a; --accent-ink: #1a1400; --ok: #3ddc84; --bad: #ff5d6c;
+      --plastic: #0b0d12;
+    }
+    body.light-mode {
+      --bg: #eef1f7; --panel: #ffffff; --panel2: #f2f4f9; --line: rgba(0,0,0,.08); --line2: rgba(0,0,0,.16);
+      --text: #192132; --muted: #5d6779; --accent: #e8b800; --accent-ink: #1a1400;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { min-height: 100%; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: var(--bg); color: var(--text); min-height: 100vh; -webkit-font-smoothing: antialiased;
+    }
+    button { font: inherit; color: inherit; }
+    #root { min-height: 100vh; }
+
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 18px 16px 48px; }
+    .top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding-right: 52px; }
+    .brand { display: flex; align-items: center; gap: 12px; margin-right: auto; }
+    .brand .logo { width: 40px; height: 40px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 3px; background: var(--plastic); border-radius: 8px; }
+    .brand .logo i { border-radius: 2px; }
+    .brand h1 { font-size: 22px; letter-spacing: -.01em; }
+    .brand small { display: block; color: var(--muted); font-size: 12.5px; font-weight: 500; }
+    .back { color: var(--muted); text-decoration: none; font-size: 13px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; }
+    .back:hover { color: var(--text); border-color: var(--line2); }
+
+    .seg { display: inline-flex; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 2px; flex-wrap: wrap; }
+    .seg button { border: 0; background: transparent; padding: 8px 14px; border-radius: 9px; cursor: pointer; font-weight: 600; font-size: 14px; color: var(--muted); }
+    .seg button.on { background: var(--accent); color: var(--accent-ink); }
+    .seg button:disabled { cursor: not-allowed; opacity: .45; font-weight: 500; }
+    .seg button:not(.on):not(:disabled):hover { color: var(--text); background: var(--panel2); }
+    .soon { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; margin-left: 4px; }
+
+    .bar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 16px 0 14px; }
+    .grid { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(320px, 1.1fr); gap: 16px; align-items: start; }
+    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+    .card h2 { font-size: 16px; margin-bottom: 4px; }
+    .card h3 { font-size: 14px; margin: 14px 0 6px; }
+    .muted { color: var(--muted); }
+    .small { font-size: 13px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .btn { border: 1px solid var(--line2); background: var(--panel2); padding: 9px 14px; border-radius: 10px; cursor: pointer; font-weight: 600; font-size: 14px; display: inline-flex; align-items: center; gap: 7px; }
+    .btn:hover:not(:disabled) { border-color: var(--muted); }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+    .btn.big { padding: 12px 20px; font-size: 16px; }
+    .btn svg { width: 16px; height: 16px; flex: none; }
+
+    /* ---------- 3D ---------- */
+    .stage3d { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    .scene { perspective: 900px; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; display: flex; align-items: center; justify-content: center; }
+    .scene:active { cursor: grabbing; }
+    .cube { position: relative; width: 0; height: 0; transform-style: preserve-3d; }
+    .cubie { position: absolute; left: 0; top: 0; transform-style: preserve-3d; }
+    .cf { position: absolute; inset: 0; background: var(--plastic); backface-visibility: hidden; -webkit-backface-visibility: hidden; padding: 6%; }
+    .st { width: 100%; height: 100%; border-radius: 14%; transition: box-shadow .2s, opacity .2s; }
+    .st.hl { box-shadow: 0 0 0 3px #fff inset, 0 0 0 2px rgba(255,255,255,.9); }
+    .st.dim { opacity: .18; }
+    .hint3d { font-size: 12px; color: var(--muted); }
+
+    /* ---------- lưới nhập màu ---------- */
+    .palette { display: flex; gap: 8px; flex-wrap: wrap; }
+    .sw { width: 52px; border: 2px solid transparent; border-radius: 12px; background: var(--panel2); padding: 5px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .sw i { width: 34px; height: 34px; border-radius: 8px; display: block; box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); }
+    .sw span { font-size: 11px; font-weight: 600; color: var(--muted); }
+    .sw span.full { color: var(--ok); }
+    .sw span.over { color: var(--bad); }
+    .sw.on { border-color: var(--accent); }
+    @media (max-width: 480px) { .palette { gap: 6px; } .sw { width: 44px; } .sw i { width: 30px; height: 30px; } }
+    .net { --cell: min(var(--cmax), calc((100vw - 90px) / (4 * var(--n) + 3))); display: grid; grid-template-columns: repeat(4, max-content); gap: 20px 6px; touch-action: none; user-select: none; -webkit-user-select: none; margin: 12px 0 4px; justify-content: center; }
+    .face { display: grid; gap: 2px; background: var(--plastic); padding: 3px; border-radius: 7px; position: relative; }
+    .face b { position: absolute; top: -17px; left: 0; font-size: 10.5px; color: var(--muted); font-weight: 600; white-space: nowrap; }
+    .cell { width: var(--cell); height: var(--cell); border-radius: 3px; border: 0; cursor: pointer; padding: 0; }
+    .cell.bad { outline: 3px solid var(--bad); outline-offset: -1px; animation: blink 1s infinite; }
+    @keyframes blink { 50% { outline-color: transparent; } }
+    .netwrap { overflow-x: auto; padding-top: 18px; }
+    .msg { padding: 10px 12px; border-radius: 10px; font-size: 14px; margin-top: 10px; line-height: 1.45; }
+    .msg.err { background: rgba(255,93,108,.12); border: 1px solid rgba(255,93,108,.4); }
+    .msg.info { background: var(--panel2); border: 1px solid var(--line); }
+
+    /* ---------- trình phát lời giải ---------- */
+    .count { font-size: 15px; font-weight: 700; }
+    .count em { font-style: normal; color: var(--accent); font-size: 26px; }
+    .pbar { height: 6px; background: var(--panel2); border-radius: 99px; overflow: hidden; margin: 8px 0 12px; }
+    .pbar i { display: block; height: 100%; background: var(--accent); transition: width .2s; }
+    .nowmove { display: flex; gap: 14px; align-items: center; background: var(--panel2); border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; min-height: 74px; }
+    .nowmove .tok { font: 800 34px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; min-width: 70px; text-align: center; color: var(--accent); }
+    .nowmove p { font-size: 14px; line-height: 1.4; }
+    .ctrls { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+    .stage-h { display: flex; align-items: baseline; gap: 8px; margin: 12px 0 6px; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+    .stage-h span { color: var(--muted); font-weight: 500; font-size: 12px; }
+    .stage-h.cur { color: var(--accent); }
+    .moves { display: flex; flex-wrap: wrap; gap: 4px; }
+    .mv { font: 600 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; border: 1px solid var(--line); background: var(--panel2); border-radius: 6px; padding: 4px 7px; cursor: pointer; min-width: 34px; }
+    .mv.done { opacity: .45; }
+    .mv.cur { background: var(--accent); color: var(--accent-ink); border-color: transparent; opacity: 1; }
+    .speed { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); justify-content: center; margin-top: 10px; }
+    .speed .seg button { padding: 5px 10px; font-size: 12.5px; }
+    .spin { width: 18px; height: 18px; border: 3px solid var(--line2); border-top-color: var(--accent); border-radius: 50%; animation: sp 0.8s linear infinite; display: inline-block; }
+    @keyframes sp { to { transform: rotate(360deg); } }
+    .done-banner { text-align: center; padding: 10px; border-radius: 12px; background: rgba(61,220,132,.12); border: 1px solid rgba(61,220,132,.4); font-weight: 700; margin-bottom: 12px; }
+
+    /* ---------- học ---------- */
+    .learn { display: grid; grid-template-columns: 240px 1fr; gap: 16px; align-items: start; }
+    @media (max-width: 860px) { .learn { grid-template-columns: 1fr; } }
+    .lessons { display: flex; flex-direction: column; gap: 4px; }
+    @media (max-width: 860px) { .lessons { flex-direction: row; overflow-x: auto; } .lessons button { white-space: nowrap; } }
+    .lessons button { text-align: left; border: 1px solid transparent; background: transparent; padding: 10px 12px; border-radius: 10px; cursor: pointer; font-weight: 600; font-size: 14px; color: var(--muted); }
+    .lessons button.on { background: var(--panel); border-color: var(--line); color: var(--text); }
+    .lessons button:hover { color: var(--text); }
+    .lesson { display: grid; grid-template-columns: 1fr 320px; gap: 18px; align-items: start; }
+    @media (max-width: 1040px) {
+      .lesson { grid-template-columns: 1fr; }
+      .lesson .sticky { order: -1; top: 0; z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line); margin: -16px -16px 0; padding: 4px 0 6px; border-radius: 16px 16px 0 0; }
+      .lesson .sticky .hint3d { display: none; }
+    }
+    .lesson .text { line-height: 1.6; font-size: 15px; }
+    .lesson .text p { margin: 8px 0; }
+    .lesson .text ul, .lesson .text ol { margin: 6px 0 6px 22px; }
+    .lesson .text li { margin: 4px 0; }
+    .lesson h2 { font-size: 20px; margin-bottom: 6px; }
+    .sticky { position: sticky; top: 12px; }
+    .alg { display: flex; align-items: center; gap: 10px; background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 8px 0; flex-wrap: wrap; }
+    .alg .nm { font-weight: 700; font-size: 14px; min-width: 120px; }
+    .alg code { font: 600 15px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; flex: 1; min-width: 160px; word-spacing: 4px; }
+    .pad { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+    .pad button { font: 700 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: 8px 0; border-radius: 8px; border: 1px solid var(--line2); background: var(--panel2); cursor: pointer; }
+    .pad button:hover { border-color: var(--muted); }
+    .kbd { font: 700 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--panel2); border: 1px solid var(--line2); border-radius: 6px; padding: 1px 6px; }
+    .legend { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 8px 0; font-size: 14px; align-items: center; }
+    .tip { border-left: 3px solid var(--accent); background: var(--panel2); padding: 8px 12px; border-radius: 0 10px 10px 0; margin: 10px 0; font-size: 14px; }
+    .demo-now { font: 700 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; min-height: 22px; text-align: center; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+    .demo-now span { opacity: .45; }
+    .demo-now span.cur { opacity: 1; color: var(--accent); }
+    .demo-now span.done { opacity: .8; }
+    .foot { margin-top: 28px; text-align: center; color: var(--muted); font-size: 12px; }
+  </style>
+  <script src="../js/theme.js"></script>
+  <script src="../js/analytics.js"></script>
+</head>
+<body>
+  <button id="themeToggle" onclick="toggleMode()"></button>
+  <div id="root"></div>
+
+  <script id="rubik-core">
+/* RubikCore: mô hình khối NxN theo ô màu (facelet) + bộ giải 2x2, 3x3, 4x4.
+   Chạy được ở trang chính, trong Web Worker và trong Node (để kiểm thử). */
+(function (G) {
+  'use strict';
+
+  var FACES = 'URFDLB';
+  var NORMALS = [[0, 1, 0], [1, 0, 0], [0, 0, 1], [0, -1, 0], [-1, 0, 0], [0, 0, -1]];
+
+  // ===================== MÔ HÌNH NxN =====================
+  var models = {};
+  function stickerPos(N, f, r, c) {
+    var m = N - 1, a = -m + 2 * c, b = m - 2 * r;
+    switch (f) {
+      case 0: return [a, m, -m + 2 * r];        // U: hàng 0 phía sau
+      case 1: return [m, b, m - 2 * c];         // R: cột 0 phía trước
+      case 2: return [a, b, m];                 // F
+      case 3: return [a, -m, m - 2 * r];        // D: hàng 0 phía trước
+      case 4: return [-m, b, -m + 2 * c];       // L: cột 0 phía sau
+      default: return [m - 2 * c, b, -m];       // B: cột 0 bên phải
+    }
+  }
+  function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+  // quay -90 độ quanh trục n (theo chiều kim đồng hồ khi nhìn từ phía n)
+  function rotCW(v, n) {
+    var d = dot(n, v);
+    var cx = n[1] * v[2] - n[2] * v[1], cy = n[2] * v[0] - n[0] * v[2], cz = n[0] * v[1] - n[1] * v[0];
+    return [n[0] * d - cx, n[1] * d - cy, n[2] * d - cz];
+  }
+  function faceOfNormal(n) {
+    for (var i = 0; i < 6; i++) if (NORMALS[i][0] === n[0] && NORMALS[i][1] === n[1] && NORMALS[i][2] === n[2]) return i;
+    return -1;
+  }
+
+  function model(N) {
+    if (models[N]) return models[N];
+    var S = 6 * N * N, pos = [], face = [], idx = {};
+    for (var f = 0; f < 6; f++) for (var r = 0; r < N; r++) for (var c = 0; c < N; c++) {
+      var i = f * N * N + r * N + c, p = stickerPos(N, f, r, c);
+      pos.push(p); face.push(f);
+      idx[p.join(',') + ',' + f] = i;
+    }
+    var M = { N: N, size: S, pos: pos, face: face, permCache: {} };
+    M.find = function (p, f) { var v = idx[p.join(',') + ',' + f]; return v === undefined ? -1 : v; };
+    // hoán vị cho 1 lần quay 90 độ của mặt f, các lớp layers (0 = lớp ngoài)
+    M.basePerm = function (f, layers) {
+      var key = f + ':' + layers.join('');
+      if (M.permCache[key]) return M.permCache[key];
+      var n = NORMALS[f], perm = new Array(S);
+      for (var i = 0; i < S; i++) perm[i] = i;
+      for (i = 0; i < S; i++) {
+        var p = pos[i], d = dot(n, p), k = (N - 1 - d) / 2;
+        if (layers.indexOf(k) < 0) continue;
+        var np = rotCW(p, n), nn = rotCW(NORMALS[face[i]], n);
+        var j = M.find(np, faceOfNormal(nn));
+        perm[j] = i;
+      }
+      M.permCache[key] = perm;
+      return perm;
+    };
+    M.solved = function () { var s = new Array(S); for (var i = 0; i < S; i++) s[i] = face[i]; return s; };
+    M.parse = function (alg) { return parseAlg(alg, N); };
+    M.permOf = function (tok) {
+      var t = tokenInfo(tok, N);
+      if (!t) throw new Error('Ký hiệu không hợp lệ: ' + tok);
+      var key = 'T' + tok;
+      if (M.permCache[key]) return M.permCache[key];
+      var b = M.basePerm(t.face, t.layers), p = b;
+      for (var q = 1; q < t.q; q++) p = composePerm(p, b);
+      M.permCache[key] = p;
+      return p;
+    };
+    M.apply = function (st, alg) {
+      var toks = typeof alg === 'string' ? M.parse(alg) : alg;
+      var s = st.slice();
+      for (var i = 0; i < toks.length; i++) s = applyPerm(s, M.permOf(toks[i]));
+      return s;
+    };
+    M.isSolved = function (st) {
+      for (var f = 0; f < 6; f++) {
+        var c0 = st[f * N * N];
+        for (var k = 1; k < N * N; k++) if (st[f * N * N + k] !== c0) return false;
+      }
+      return true;
+    };
+    // tất cả ký hiệu hợp lệ với cỡ N (lớp ngoài + lớp trong)
+    M.allMoves = function () {
+      var out = [];
+      for (var f = 0; f < 6; f++) for (var q = 1; q <= 3; q++) out.push(FACES[f] + ['', '2', "'"][q - 1]);
+      if (N >= 4) for (f = 0; f < 6; f++) for (q = 1; q <= 3; q++) out.push(FACES[f].toLowerCase() + ['', '2', "'"][q - 1]);
+      return out;
+    };
+    models[N] = M;
+    return M;
+  }
+
+  function composePerm(a, b) { // áp a rồi b
+    var n = a.length, q = new Array(n);
+    for (var i = 0; i < n; i++) q[i] = a[b[i]];
+    return q;
+  }
+  function applyPerm(s, p) {
+    var n = p.length, o = new Array(n);
+    for (var i = 0; i < n; i++) o[i] = s[p[i]];
+    return o;
+  }
+
+  // Ký hiệu: R R' R2 (lớp ngoài), r r' r2 (chỉ lớp trong thứ 2), Rw (2 lớp)
+  function tokenInfo(tok, N) {
+    var m = /^([URFDLB])(w?)([2']?)$/.exec(tok);
+    var layers;
+    if (m) layers = m[2] ? [0, 1] : [0];
+    else {
+      m = /^([urfdlb])()([2']?)$/.exec(tok);
+      if (!m) return null;
+      layers = [1];
+    }
+    if (N < 4 && (m[2] || layers[0] === 1)) return null;
+    var face = FACES.indexOf(m[1].toUpperCase());
+    var q = m[3] === '2' ? 2 : m[3] === "'" ? 3 : 1;
+    return { face: face, layers: layers, q: q, axis: NORMALS[face] };
+  }
+  function parseAlg(alg, N) {
+    var toks = String(alg).replace(/[’`]/g, "'").trim().split(/\s+/).filter(Boolean);
+    toks.forEach(function (t) { if (!tokenInfo(t, N || 4)) throw new Error('Ký hiệu không hợp lệ: ' + t); });
+    return toks;
+  }
+  function tokBase(t) { return t.replace(/[2']$/, ''); }
+  function tokQ(t) { return /2$/.test(t) ? 2 : /'$/.test(t) ? 3 : 1; }
+  function mkTok(b, q) { q = ((q % 4) + 4) % 4; return q === 0 ? null : b + ['', '', '2', "'"][q]; }
+  function invertAlg(toks) {
+    return toks.slice().reverse().map(function (t) { return mkTok(tokBase(t), 4 - tokQ(t)); });
+  }
+  // gộp các bước liền nhau cùng lớp (R R -> R2, R R' -> bỏ)
+  function simplify(toks) {
+    var out = [];
+    toks.forEach(function (t) {
+      if (out.length && tokBase(out[out.length - 1]) === tokBase(t)) {
+        var prev = out.pop(), nt = mkTok(tokBase(t), tokQ(prev) + tokQ(t));
+        if (nt) out.push(nt);
+      } else out.push(t);
+    });
+    return out;
+  }
+
+  // ===================== MẢNH GÓC / CẠNH =====================
+  // chỉ số ô trên mặt 3x3 theo quy ước Kociemba
+  var CF3 = [[[0, 8], [1, 0], [2, 2]], [[0, 6], [2, 0], [4, 2]], [[0, 0], [4, 0], [5, 2]], [[0, 2], [5, 0], [1, 2]],
+    [[3, 2], [2, 8], [1, 6]], [[3, 0], [4, 8], [2, 6]], [[3, 6], [5, 8], [4, 6]], [[3, 8], [1, 8], [5, 6]]];
+  var EF3 = [[[0, 5], [1, 1]], [[0, 7], [2, 1]], [[0, 3], [4, 1]], [[0, 1], [5, 1]], [[3, 5], [1, 7]], [[3, 1], [2, 7]],
+    [[3, 3], [4, 7]], [[3, 7], [5, 7]], [[2, 5], [1, 3]], [[2, 3], [4, 5]], [[5, 5], [4, 3]], [[5, 3], [1, 5]]];
+  var CC = [[0, 1, 2], [0, 2, 4], [0, 4, 5], [0, 5, 1], [3, 2, 1], [3, 4, 2], [3, 5, 4], [3, 1, 5]];
+  var EC = [[0, 1], [0, 2], [0, 4], [0, 5], [3, 1], [3, 2], [3, 4], [3, 5], [2, 1], [2, 4], [5, 4], [5, 1]];
+  var CORNER_NAMES = ['URF', 'UFL', 'ULB', 'UBR', 'DFR', 'DLF', 'DBL', 'DRB'];
+
+  // vị trí ô góc/cạnh của khối N (cạnh: chọn cánh 'wing' = -1 hoặc +1 khi N chẵn)
+  var pieceCache = {};
+  function pieceFacelets(N, wing) {
+    var key = N + ':' + (wing || -1);
+    if (pieceCache[key]) return pieceCache[key];
+    var M3 = model(3), M = model(N), m = N - 1, w = wing || -1;
+    function map(f, k) {
+      var p = M3.pos[f * 9 + k];
+      var np = p.map(function (v) { return v === 0 ? (N % 2 ? 0 : w) : Math.sign(v) * m; });
+      return M.find(np, f);
+    }
+    var res = {
+      corners: CF3.map(function (c) { return c.map(function (x) { return map(x[0], x[1]); }); }),
+      edges: N >= 3 ? EF3.map(function (e) { return e.map(function (x) { return map(x[0], x[1]); }); }) : null
+    };
+    pieceCache[key] = res;
+    return res;
+  }
+
+  // st: nhãn mặt (0..5). Trả về {cp,co} hoặc lỗi
+  function readCorners(N, st) {
+    var pf = pieceFacelets(N), cp = [], co = [], seen = {};
+    for (var i = 0; i < 8; i++) {
+      var f = pf.corners[i], ori = -1;
+      for (var o = 0; o < 3; o++) if (st[f[o]] === 0 || st[f[o]] === 3) { ori = o; break; }
+      if (ori < 0) return { error: 'corner', at: i };
+      var c1 = st[f[(ori + 1) % 3]], c2 = st[f[(ori + 2) % 3]], found = -1;
+      for (var j = 0; j < 8; j++) if (CC[j][0] === st[f[ori]] && CC[j][1] === c1 && CC[j][2] === c2) found = j;
+      if (found < 0 || seen[found]) return { error: 'corner', at: i };
+      seen[found] = 1; cp.push(found); co.push(ori);
+    }
+    return { cp: cp, co: co };
+  }
+  function readEdges(N, st) {
+    var pf = pieceFacelets(N), ep = [], eo = [], seen = {};
+    for (var i = 0; i < 12; i++) {
+      var a = st[pf.edges[i][0]], b = st[pf.edges[i][1]], found = -1, o = 0;
+      for (var j = 0; j < 12; j++) {
+        if (EC[j][0] === a && EC[j][1] === b) { found = j; o = 0; }
+        else if (EC[j][0] === b && EC[j][1] === a) { found = j; o = 1; }
+      }
+      if (found < 0 || seen[found]) return { error: 'edge', at: i };
+      seen[found] = 1; ep.push(found); eo.push(o);
+    }
+    return { ep: ep, eo: eo };
+  }
+  function permParity(p) {
+    var s = 0;
+    for (var i = 0; i < p.length; i++) for (var j = i + 1; j < p.length; j++) if (p[i] > p[j]) s ^= 1;
+    return s;
+  }
+  function sum(a) { return a.reduce(function (x, y) { return x + y; }, 0); }
+
+  // ===================== MÀU NGƯỜI DÙNG -> NHÃN MẶT =====================
+  // colors: mảng 6N² chỉ số màu (0..5), -1 = chưa tô
+  function interpret(N, colors) {
+    var M = model(N), nn = N * N;
+    var empty = colors.filter(function (c) { return c < 0 || c === null || c === undefined; }).length;
+    if (empty) return { error: 'Còn ' + empty + ' ô chưa tô màu.' };
+    var cnt = {};
+    colors.forEach(function (c) { cnt[c] = (cnt[c] || 0) + 1; });
+    var keys = Object.keys(cnt);
+    if (keys.length !== 6) return { error: 'Cần đủ 6 màu khác nhau, mỗi màu ' + nn + ' ô (đang có ' + keys.length + ' màu).' };
+    var bad = keys.filter(function (k) { return cnt[k] !== nn; });
+    if (bad.length) return { error: 'Mỗi màu phải có đúng ' + nn + ' ô.', counts: cnt };
+    var faceOf = {};
+    if (N % 2 === 1) {
+      var mid = (N - 1) / 2;
+      for (var f = 0; f < 6; f++) {
+        var c = colors[f * nn + mid * N + mid];
+        if (faceOf[c] !== undefined) return { error: 'Hai ô tâm có cùng màu. Mỗi mặt có ô tâm một màu khác nhau.' };
+        faceOf[c] = f;
+      }
+    } else {
+      var pf = pieceFacelets(N), together = {};
+      for (var i = 0; i < 8; i++) {
+        var cs = pf.corners[i].map(function (x) { return colors[x]; });
+        if (cs[0] === cs[1] || cs[1] === cs[2] || cs[0] === cs[2])
+          return { error: 'Góc ' + CORNER_NAMES[i] + ' có 2 ô cùng màu, không có góc nào như vậy.', bad: pf.corners[i] };
+        cs.forEach(function (a) { cs.forEach(function (b) { together[a + '-' + b] = 1; }); });
+      }
+      var opp = {};
+      for (var a = 0; a < keys.length; a++) {
+        var ca = +keys[a], cands = keys.map(Number).filter(function (cb) { return cb !== ca && !together[ca + '-' + cb]; });
+        if (cands.length !== 1) return { error: 'Không xác định được cặp màu đối diện. Kiểm tra lại các góc.' };
+        opp[ca] = cands[0];
+      }
+      var dbl = pf.corners[6]; // [D, B, L]
+      var cD = colors[dbl[0]], cB = colors[dbl[1]], cL = colors[dbl[2]];
+      faceOf[cD] = 3; faceOf[cB] = 5; faceOf[cL] = 4;
+      faceOf[opp[cD]] = 0; faceOf[opp[cB]] = 2; faceOf[opp[cL]] = 1;
+      if (Object.keys(faceOf).length !== 6) return { error: 'Cặp màu đối diện không hợp lệ.' };
+    }
+    var st = colors.map(function (c) { return faceOf[c]; });
+    var faceColor = [];
+    Object.keys(faceOf).forEach(function (c) { faceColor[faceOf[c]] = +c; });
+    return { st: st, faceColor: faceColor };
+  }
+
+  function cornerError(N, r) {
+    var pf = pieceFacelets(N);
+    return { error: 'Góc ở vị trí ' + CORNER_NAMES[r.at] + ' có bộ màu không tồn tại (hoặc bị trùng). Kiểm tra lại 3 ô của góc này.', bad: pf.corners[r.at] };
+  }
+
+  // ===================== CUBIE 3x3 (cho Kociemba) =====================
+  var BM = null; // 6 phép quay cơ bản dạng cubie
+  function cubieMoves() {
+    if (BM) return BM;
+    var M = model(3);
+    BM = [];
+    for (var f = 0; f < 6; f++) {
+      var st = M.apply(M.solved(), FACES[f]);
+      var c = readCorners(3, st), e = readEdges(3, st);
+      BM.push({ cp: c.cp, co: c.co, ep: e.ep, eo: e.eo });
+    }
+    return BM;
+  }
+  function cornMul(a, b) {
+    var cp = new Array(8), co = new Array(8);
+    for (var i = 0; i < 8; i++) { cp[i] = a.cp[b.cp[i]]; co[i] = (a.co[b.cp[i]] + b.co[i]) % 3; }
+    return { cp: cp, co: co, ep: a.ep, eo: a.eo };
+  }
+  function edgeMul(a, b) {
+    var ep = new Array(12), eo = new Array(12);
+    for (var i = 0; i < 12; i++) { ep[i] = a.ep[b.ep[i]]; eo[i] = (a.eo[b.ep[i]] + b.eo[i]) % 2; }
+    return { cp: a.cp, co: a.co, ep: ep, eo: eo };
+  }
+  function fullMul(a, b) { var c = cornMul(a, b); var e = edgeMul(a, b); return { cp: c.cp, co: c.co, ep: e.ep, eo: e.eo }; }
+
+  var FACT = [1, 1, 2, 6, 24, 120, 720, 5040, 40320];
+  function permRank(p) {
+    var n = p.length, r = 0;
+    for (var i = 0; i < n; i++) {
+      var k = 0;
+      for (var j = i + 1; j < n; j++) if (p[j] < p[i]) k++;
+      r += k * FACT[n - 1 - i];
+    }
+    return r;
+  }
+  function permUnrank(r, n) {
+    var avail = [], p = [];
+    for (var i = 0; i < n; i++) avail.push(i);
+    for (i = 0; i < n; i++) {
+      var f = FACT[n - 1 - i], k = Math.floor(r / f);
+      r %= f;
+      p.push(avail.splice(k, 1)[0]);
+    }
+    return p;
+  }
+  var CNK = [];
+  for (var ci = 0; ci <= 25; ci++) { CNK[ci] = []; for (var cj = 0; cj <= 25; cj++) CNK[ci][cj] = cj === 0 ? 1 : ci === 0 ? 0 : (CNK[ci - 1][cj - 1] + CNK[ci - 1][cj]); }
+
+  // ----- tọa độ -----
+  function getTwist(c) { var t = 0; for (var i = 0; i < 7; i++) t = t * 3 + c.co[i]; return t; }
+  function setTwist(t) {
+    var co = new Array(8), s = 0;
+    for (var i = 6; i >= 0; i--) { co[i] = t % 3; s += co[i]; t = Math.floor(t / 3); }
+    co[7] = (3 - s % 3) % 3;
+    return co;
+  }
+  function getFlip(c) { var t = 0; for (var i = 0; i < 11; i++) t = t * 2 + c.eo[i]; return t; }
+  function setFlip(t) {
+    var eo = new Array(12), s = 0;
+    for (var i = 10; i >= 0; i--) { eo[i] = t & 1; s += eo[i]; t >>= 1; }
+    eo[11] = s & 1;
+    return eo;
+  }
+  function getSlice(c) { // vị trí 4 cạnh tầng giữa (FR FL BL BR = 8..11): 0..494
+    var r = 0, k = 0;
+    for (var i = 0; i < 12; i++) if (c.ep[i] >= 8) { k++; r += CNK[i][k]; }
+    return r;
+  }
+  function setSlice(r) {
+    var ep = new Array(12), k = 4;
+    for (var i = 11; i >= 0; i--) if (k > 0 && r >= CNK[i][k]) { ep[i] = 1; r -= CNK[i][k]; k--; } else ep[i] = 0;
+    var s = 8, o = 0;
+    for (i = 0; i < 12; i++) ep[i] = ep[i] ? s++ : o++;
+    return ep;
+  }
+  var ID_CUBIE = { cp: [0, 1, 2, 3, 4, 5, 6, 7], co: [0, 0, 0, 0, 0, 0, 0, 0], ep: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], eo: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] };
+
+  var K = null; // bảng Kociemba
+  var P2MOVES = [0, 1, 2, 4, 7, 9, 10, 11, 13, 16]; // U U2 U' R2 F2 D D2 D' L2 B2
+  function bfs(size, start, nMoves, next) {
+    var d = new Uint8Array(size).fill(255), q = new Int32Array(size), h = 0, t = 0;
+    d[start] = 0; q[t++] = start;
+    while (h < t) {
+      var s = q[h++], ds = d[s] + 1;
+      for (var m = 0; m < nMoves; m++) {
+        var n = next(s, m);
+        if (d[n] === 255) { d[n] = ds; q[t++] = n; }
+      }
+    }
+    return d;
+  }
+  function kociembaInit() {
+    if (K) return K;
+    var bm = cubieMoves();
+    function powers(f) { var a = [bm[f]]; a.push(fullMul(a[0], bm[f])); a.push(fullMul(a[1], bm[f])); return a; }
+    var MV = []; for (var f = 0; f < 6; f++) powers(f).forEach(function (x) { MV.push(x); }); // MV[f*3+q-1]
+    var twistMove = new Int16Array(2187 * 18), flipMove = new Int16Array(2048 * 18), sliceMove = new Int16Array(495 * 18);
+    var cornMove = new Uint16Array(40320 * 18), udMove = new Uint16Array(40320 * 18), spMove = new Uint8Array(24 * 18);
+    var m, i, c;
+    for (i = 0; i < 2187; i++) { c = { cp: ID_CUBIE.cp, co: setTwist(i) }; for (m = 0; m < 18; m++) twistMove[i * 18 + m] = getTwist(cornMul(c, MV[m])); }
+    for (i = 0; i < 2048; i++) { c = { ep: ID_CUBIE.ep, eo: setFlip(i) }; for (m = 0; m < 18; m++) flipMove[i * 18 + m] = getFlip(edgeMul(c, MV[m])); }
+    for (i = 0; i < 495; i++) { c = { ep: setSlice(i), eo: ID_CUBIE.eo }; for (m = 0; m < 18; m++) sliceMove[i * 18 + m] = getSlice(edgeMul(c, MV[m])); }
+    for (i = 0; i < 40320; i++) {
+      c = { cp: permUnrank(i, 8), co: ID_CUBIE.co };
+      for (m = 0; m < 18; m++) cornMove[i * 18 + m] = permRank(cornMul(c, MV[m]).cp);
+      var ud = permUnrank(i, 8).concat([8, 9, 10, 11]);
+      c = { ep: ud, eo: ID_CUBIE.eo };
+      for (var k = 0; k < P2MOVES.length; k++) { m = P2MOVES[k]; udMove[i * 18 + m] = permRank(edgeMul(c, MV[m]).ep.slice(0, 8)); }
+    }
+    for (i = 0; i < 24; i++) {
+      c = { ep: [0, 1, 2, 3, 4, 5, 6, 7].concat(permUnrank(i, 4).map(function (x) { return x + 8; })), eo: ID_CUBIE.eo };
+      for (k = 0; k < P2MOVES.length; k++) { m = P2MOVES[k]; spMove[i * 18 + m] = permRank(edgeMul(c, MV[m]).ep.slice(8).map(function (x) { return x - 8; })); }
+    }
+    var slice0 = getSlice(ID_CUBIE);
+    var p1t = bfs(2187 * 495, slice0, 18, function (s, m) { var t = (s / 495) | 0, sl = s % 495; return twistMove[t * 18 + m] * 495 + sliceMove[sl * 18 + m]; });
+    var p1f = bfs(2048 * 495, slice0, 18, function (s, m) { var t = (s / 495) | 0, sl = s % 495; return flipMove[t * 18 + m] * 495 + sliceMove[sl * 18 + m]; });
+    var p2c = bfs(40320 * 24, 0, 10, function (s, k) { var m = P2MOVES[k], a = (s / 24) | 0, b = s % 24; return cornMove[a * 18 + m] * 24 + spMove[b * 18 + m]; });
+    var p2e = bfs(40320 * 24, 0, 10, function (s, k) { var m = P2MOVES[k], a = (s / 24) | 0, b = s % 24; return udMove[a * 18 + m] * 24 + spMove[b * 18 + m]; });
+    K = { MV: MV, twistMove: twistMove, flipMove: flipMove, sliceMove: sliceMove, cornMove: cornMove, udMove: udMove, spMove: spMove,
+      p1t: p1t, p1f: p1f, p2c: p2c, p2e: p2e, slice0: slice0 };
+    return K;
+  }
+
+  // Kociemba 2 pha. cub: {cp,co,ep,eo}. Trả về mảng chỉ số bước (f*3+q-1) cùng độ dài pha 1
+  function kociemba(cub, maxDepth, timeLimit) {
+    var T = kociembaInit(), t0 = Date.now(), sol = [], solLen = 0, found = null, nodes = 0, timedOut = false;
+    var isP2 = {}; P2MOVES.forEach(function (m) { isP2[m] = 1; });
+    function phase2(len1) {
+      var c = cub;
+      for (var i = 0; i < len1; i++) c = fullMul(c, T.MV[sol[i]]);
+      var co = permRank(c.cp), ud = permRank(c.ep.slice(0, 8)), sp = permRank(c.ep.slice(8).map(function (x) { return x - 8; }));
+      var lastF = len1 ? (sol[len1 - 1] / 3) | 0 : -1;
+      var h0 = Math.max(T.p2c[co * 24 + sp], T.p2e[ud * 24 + sp]);
+      var lim = Math.min(maxDepth - len1, 18);
+      for (var d = h0; d <= lim; d++) {
+        if (s2(co, ud, sp, d, len1, lastF)) return true;
+        if (timedOut) return false;
+      }
+      return false;
+    }
+    function s2(co, ud, sp, depth, pos, lastF) {
+      if (depth === 0) { if (co === 0 && ud === 0 && sp === 0) { solLen = pos; return true; } return false; }
+      for (var k = 0; k < 10; k++) {
+        var m = P2MOVES[k], f = (m / 3) | 0;
+        if (f === lastF || f === lastF - 3) continue;
+        var nc = T.cornMove[co * 18 + m], nu = T.udMove[ud * 18 + m], ns = T.spMove[sp * 18 + m];
+        if (Math.max(T.p2c[nc * 24 + ns], T.p2e[nu * 24 + ns]) >= depth) continue;
+        sol[pos] = m;
+        if (s2(nc, nu, ns, depth - 1, pos + 1, f)) return true;
+      }
+      return false;
+    }
+    function s1(tw, fl, sl, depth, pos, lastF) {
+      if (timedOut) return false;
+      if ((++nodes & 4095) === 0 && Date.now() - t0 > timeLimit) { timedOut = true; return false; }
+      if (depth === 0) {
+        if (tw === 0 && fl === 0 && sl === T.slice0) {
+          if (pos > 0 && isP2[sol[pos - 1]]) return false;
+          if (phase2(pos)) { found = sol.slice(0, solLen); return true; }
+        }
+        return false;
+      }
+      for (var m = 0; m < 18; m++) {
+        var f = (m / 3) | 0;
+        if (f === lastF || f === lastF - 3) continue;
+        var nt = T.twistMove[tw * 18 + m], nf = T.flipMove[fl * 18 + m], ns = T.sliceMove[sl * 18 + m];
+        if (Math.max(T.p1t[nt * 495 + ns], T.p1f[nf * 495 + ns]) >= depth) continue;
+        sol[pos] = m;
+        if (s1(nt, nf, ns, depth - 1, pos + 1, f)) return true;
+      }
+      return false;
+    }
+    var tw = getTwist(cub), fl = getFlip(cub), sl = getSlice(cub);
+    for (var d1 = 0; d1 <= maxDepth; d1++) {
+      sol = [];
+      if (s1(tw, fl, sl, d1, 0, -1)) break;
+      if (timedOut) break;
+    }
+    return found;
+  }
+
+  function kociembaSolve(cub) {
+    var tries = [[22, 2500], [24, 2500], [30, 10000]];
+    for (var i = 0; i < tries.length; i++) {
+      var r = kociemba(cub, tries[i][0], tries[i][1]);
+      if (r) return r;
+    }
+    return null;
+  }
+  function moveIdxToTok(m) { return FACES[(m / 3) | 0] + ['', '2', "'"][m % 3]; }
+
+  // ===================== GIẢI 3x3 =====================
+  function check3(st) {
+    var c = readCorners(3, st);
+    if (c.error) return cornerError(3, c);
+    var e = readEdges(3, st);
+    if (e.error) {
+      var pf = pieceFacelets(3);
+      return { error: 'Cạnh ở vị trí ' + ['UR', 'UF', 'UL', 'UB', 'DR', 'DF', 'DL', 'DB', 'FR', 'FL', 'BL', 'BR'][e.at] + ' có cặp màu không tồn tại (hoặc bị trùng).', bad: pf.edges[e.at] };
+    }
+    if (sum(c.co) % 3) return { error: 'Có một góc bị xoay lệch (khối đã bị tháo ra lắp lại). Kiểm tra lại màu các góc.' };
+    if (sum(e.eo) % 2) return { error: 'Có một cạnh bị lật ngược (khối đã bị tháo ra lắp lại). Kiểm tra lại màu các cạnh.' };
+    if (permParity(c.cp) !== permParity(e.ep)) return { error: 'Có hai mảnh bị đổi chỗ cho nhau, khối này không giải được. Kiểm tra lại màu.' };
+    return { cub: { cp: c.cp, co: c.co, ep: e.ep, eo: e.eo } };
+  }
+  function solve3(st) {
+    var chk = check3(st);
+    if (chk.error) return chk;
+    var r = kociembaSolve(chk.cub);
+    if (!r) return { error: 'Không tìm được lời giải, thử lại nhé.' };
+    // tìm điểm chuyển pha: phần đầu đưa về nhóm con (không lật cạnh, không xoay góc)
+    var toks = r.map(moveIdxToTok);
+    var T = kociembaInit(), c = chk.cub, split = 0;
+    for (var i = 0; i <= toks.length; i++) {
+      if (getTwist(c) === 0 && getFlip(c) === 0 && getSlice(c) === T.slice0) { split = i; break; }
+      if (i < toks.length) c = fullMul(c, T.MV[r[i]]);
+    }
+    var stages = [];
+    if (split > 0) stages.push({ name: 'Chỉnh hướng mảnh', desc: 'Xoay sao cho mọi góc và cạnh đều “đúng hướng” và 4 cạnh tầng giữa về đúng tầng giữa.', from: 0, to: split });
+    if (split < toks.length) stages.push({ name: 'Đưa mảnh về chỗ', desc: 'Chỉ dùng U, D và quay 2 lần R2 L2 F2 B2 để đưa từng mảnh về đúng chỗ.', from: split, to: toks.length });
+    return { moves: toks, stages: stages };
+  }
+
+  // ===================== GIẢI 2x2 (tối ưu) =====================
+  var T2 = null;
+  var POS7 = [0, 1, 2, 3, 4, 5, 7];
+  function init2() {
+    if (T2) return T2;
+    var bm = cubieMoves(), MV = [];
+    [0, 1, 2].forEach(function (f) { var a = bm[f]; MV.push(a); a = cornMul(a, bm[f]); MV.push(a); a = cornMul(a, bm[f]); MV.push(a); });
+    var permMove = new Uint16Array(5040 * 9), twMove = new Uint16Array(729 * 9);
+    for (var i = 0; i < 5040; i++) {
+      var p7 = permUnrank(i, 7), cp = [];
+      for (var k = 0; k < 7; k++) cp[POS7[k]] = POS7[p7[k]];
+      cp[6] = 6;
+      for (var m = 0; m < 9; m++) permMove[i * 9 + m] = rank7(cornMul({ cp: cp, co: [0, 0, 0, 0, 0, 0, 0, 0] }, MV[m]).cp);
+    }
+    for (i = 0; i < 729; i++) {
+      var co = unrankTw(i);
+      for (m = 0; m < 9; m++) twMove[i * 9 + m] = rankTw(cornMul({ cp: ID_CUBIE.cp, co: co }, MV[m]).co);
+    }
+    var dist = bfs(5040 * 729, 0, 9, function (s, m) { var p = (s / 729) | 0, t = s % 729; return permMove[p * 9 + m] * 729 + twMove[t * 9 + m]; });
+    T2 = { permMove: permMove, twMove: twMove, dist: dist };
+    return T2;
+  }
+  function rank7(cp) { return permRank(POS7.map(function (p) { return POS7.indexOf(cp[p]); })); }
+  function rankTw(co) { var t = 0; for (var i = 0; i < 6; i++) t = t * 3 + co[i]; return t; }
+  function unrankTw(t) {
+    var co = [0, 0, 0, 0, 0, 0, 0, 0], s = 0;
+    for (var i = 5; i >= 0; i--) { co[i] = t % 3; s += co[i]; t = (t / 3) | 0; }
+    co[7] = (3 - s % 3) % 3;
+    return co;
+  }
+  function solve2(st) {
+    var c = readCorners(2, st);
+    if (c.error) return cornerError(2, c);
+    if (sum(c.co) % 3) return { error: 'Có một góc bị xoay lệch (khối đã bị tháo ra lắp lại). Kiểm tra lại màu các góc.' };
+    var T = init2(), s = rank7(c.cp) * 729 + rankTw(c.co), out = [];
+    while (T.dist[s] > 0) {
+      var p = (s / 729) | 0, t = s % 729, ok = false;
+      for (var m = 0; m < 9; m++) {
+        var n = T.permMove[p * 9 + m] * 729 + T.twMove[t * 9 + m];
+        if (T.dist[n] === T.dist[s] - 1) { out.push('URF'[(m / 3) | 0] + ['', '2', "'"][m % 3]); s = n; ok = true; break; }
+      }
+      if (!ok) return { error: 'Lỗi bảng giải 2×2.' };
+    }
+    return { moves: out, stages: out.length ? [{ name: 'Lời giải ngắn nhất', desc: 'Giữ nguyên góc dưới-sau-trái, chỉ xoay U, R, F. Không có cách nào ngắn hơn.', from: 0, to: out.length }] : [] };
+  }
+
+  // ===================== GIẢI 4x4 (rút gọn về 3x3) =====================
+  var T4 = null;
+  var CBLOCK = [0, 4, 8, 3, 5, 1]; // mặt (U R F D L B) -> bit đầu trong mặt nạ tâm: U0 D4 F8 B12 R16 L20
+  var CBLOCK_ORDER = [0, 3, 2, 5, 1, 4];
+  function init4() {
+    if (T4) return T4;
+    var M = model(4), N = 4;
+    // 24 ô tâm, bit i
+    var centers = [];
+    CBLOCK_ORDER.forEach(function (f) { for (var r = 1; r <= 2; r++) for (var c = 1; c <= 2; c++) centers.push(f * 16 + r * 4 + c); });
+    var cIndex = {}; centers.forEach(function (x, i) { cIndex[x] = i; });
+    var moves = M.allMoves(); // 36
+    // bảng biến đổi mặt nạ 24 bit theo từng byte
+    function maskTables(perm) {
+      var dest = new Array(24); // vị trí cũ i -> vị trí mới
+      for (var j = 0; j < 24; j++) dest[cIndex[perm[centers[j]]]] = j;
+      var tb = [new Int32Array(256), new Int32Array(256), new Int32Array(256)];
+      for (var b = 0; b < 3; b++) for (var v = 0; v < 256; v++) {
+        var o = 0;
+        for (var k = 0; k < 8; k++) if (v & (1 << k)) o |= 1 << dest[b * 8 + k];
+        tb[b][v] = o;
+      }
+      return { dest: dest, tb: tb };
+    }
+    function mv(t, m) { return t.tb[0][m & 255] | t.tb[1][(m >> 8) & 255] | t.tb[2][(m >>> 16) & 255]; }
+    var MT = moves.map(function (t) { return maskTables(M.permOf(t)); });
+    function keeps(t, lo, hi) { for (var i = lo; i < hi; i++) if (t.dest[i] < lo || t.dest[i] >= hi) return false; return true; }
+
+    // C1: mọi tâm U/D về mặt U/D
+    var T1 = 0x0000ff;
+    var d1 = new Uint8Array(1 << 24).fill(255), q = new Int32Array(735471), h = 0, tl = 0;
+    d1[T1] = 0; q[tl++] = T1;
+    while (h < tl) { var s = q[h++]; for (var m = 0; m < 36; m++) { var n = mv(MT[m], s); if (d1[n] === 255) { d1[n] = d1[s] + 1; q[tl++] = n; } } }
+
+    // C2: U đúng màu U, D đúng màu D, tâm F/B về mặt F/B
+    var c2moves = []; MT.forEach(function (t, i) { if (keeps(t, 0, 8)) c2moves.push(i); });
+    function enc2(w, fb) { return (w << 16) | ((fb >>> 8) & 0xffff); }
+    var T2i = enc2(0x0f, 0x00ff00);
+    var d2 = new Uint8Array(1 << 24).fill(255); q = new Int32Array(900900); h = 0; tl = 0;
+    d2[T2i] = 0; q[tl++] = T2i;
+    while (h < tl) {
+      s = q[h++];
+      var w = s >>> 16, fb = (s & 0xffff) << 8;
+      for (var k = 0; k < c2moves.length; k++) {
+        var t = MT[c2moves[k]];
+        n = enc2(mv(t, w), mv(t, fb));
+        if (d2[n] === 255) { d2[n] = d2[s] + 1; q[tl++] = n; }
+      }
+    }
+    // C3: xếp xong tâm F/B và R/L; bước cơ bản + các chuỗi ngắn giữ nguyên nhóm
+    function keeps3(t) { return keeps(t, 0, 4) && keeps(t, 4, 8) && keeps(t, 8, 16) && keeps(t, 16, 24); }
+    var c3 = [];
+    MT.forEach(function (t, i) { if (keeps3(t)) c3.push({ toks: [moves[i]], t: t }); });
+    var base = MT.map(function (t, i) { return { toks: [moves[i]], perm: M.permOf(moves[i]) }; });
+    // chuỗi 3 bước dạng X Y X' (X là lớp trong quay 2 lần)
+    var seen = {};
+    c3.forEach(function (x) { seen[x.t.dest.join(',')] = 1; });
+    moves.forEach(function (a) {
+      if (!/^[rlfb]2$/.test(a)) return;
+      moves.forEach(function (b) {
+        if (!/^[UDRLFB]2?'?$/.test(b)) return;
+        var toks = [a, b, a];
+        var perm = composePerm(composePerm(M.permOf(a), M.permOf(b)), M.permOf(a));
+        var t = maskTables(perm);
+        if (!keeps3(t)) return;
+        var key = t.dest.join(',');
+        if (seen[key]) return;
+        seen[key] = 1; c3.push({ toks: toks, t: t });
+      });
+    });
+    var d3 = new Uint8Array(65536).fill(255); q = []; d3[0x0f0f] = 0; q.push(0x0f0f);
+    for (h = 0; h < q.length; h++) {
+      s = q[h];
+      var g = ((s >> 8) & 0xff) << 8, rr = (s & 0xff) << 16;
+      for (k = 0; k < c3.length; k++) {
+        n = (((mv(c3[k].t, g) >> 8) & 0xff) << 8) | ((mv(c3[k].t, rr) >> 16) & 0xff);
+        if (d3[n] === 255) { d3[n] = d3[s] + 1; q.push(n); }
+      }
+    }
+
+    // ----- ghép cạnh -----
+    var pf = [pieceFacelets(4, -1), pieceFacelets(4, 1)];
+    var EF = []; // 48 ô cạnh
+    for (var sl = 0; sl < 12; sl++) for (var wg = 0; wg < 2; wg++) { EF.push(pf[wg].edges[sl][0]); EF.push(pf[wg].edges[sl][1]); }
+    var eIndex = {}; EF.forEach(function (x, i) { eIndex[x] = i; });
+    function restrict(perm) { return EF.map(function (x) { return eIndex[perm[x]]; }); }
+    var outer = moves.slice(0, 18);
+    var outerP = outer.map(function (t) { return restrict(M.permOf(t)); });
+    function seqPerm(toks) {
+      var p = null;
+      toks.forEach(function (t) { var b = M.permOf(t); p = p ? composePerm(p, b) : b; });
+      return p;
+    }
+    function keepsCenters(perm) {
+      for (var i = 0; i < 24; i++) { var src = perm[centers[i]]; if (M.face[src] !== M.face[centers[i]]) return false; }
+      return true;
+    }
+    var flips = ["R U R'", "R U' R'", "R U2 R'", "L' U' L", "L' U L", "L' U2 L", "R' D' R", "R' D R", "L D L'", "L D' L'",
+      "R U R' F R' F' R", "L' U' L F' L F L'", "R F' U R' F", "L' F U' L F'", "F R' F' R", "F' L F L'"];
+    var macros = [];
+    ['u', "u'", 'd', "d'", 'u2', 'd2'].forEach(function (S) {
+      flips.forEach(function (X) {
+        var toks = [S].concat(X.split(' ')).concat(invertAlg([S]));
+        var perm = seqPerm(toks);
+        if (!keepsCenters(perm)) return;
+        macros.push({ toks: toks, p: restrict(perm) });
+      });
+    });
+    var OLLP = "r2 B2 U2 l U2 r' U2 r U2 F2 r F2 l' B2 r2";
+    var PLLP = "r2 U2 r2 Uw2 r2 u2";
+    [OLLP].forEach(function (a) { var toks = a.split(' '); macros.push({ toks: toks, p: restrict(seqPerm(toks)) }); });
+
+    T4 = { M: M, centers: centers, MT: MT, moves: moves, mv: mv, d1: d1, d2: d2, d3: d3, c2moves: c2moves, c3: c3, enc2: enc2,
+      EF: EF, outer: outer, outerP: outerP, macros: macros, OLLP: OLLP, PLLP: PLLP, keepsCenters: keepsCenters, seqPerm: seqPerm };
+    return T4;
+  }
+
+  function wingCheck(st) {
+    // mỗi cánh cạnh (24) phải xuất hiện đúng 1 lần; hướng cánh do vị trí quyết định
+    var M = model(4), pf = [pieceFacelets(4, -1), pieceFacelets(4, 1)];
+    if (!wingCheck.map) {
+      // tìm (vị trí, cặp màu) -> cánh, bằng cách dò mọi vị trí có thể của từng cánh
+      var map = {}, moves = M.allMoves();
+      var wingPos = [];
+      for (var s = 0; s < 12; s++) for (var w = 0; w < 2; w++) wingPos.push(pf[w].edges[s]);
+      var keyOf = {}; wingPos.forEach(function (wp, i) { keyOf[wp[0] + ',' + wp[1]] = i; keyOf[wp[1] + ',' + wp[0]] = i; });
+      // trạng thái: (ô a, ô b) đang mang màu của cánh gốc
+      for (var i = 0; i < 24; i++) {
+        var start = wingPos[i], solved = M.solved(), q = [[start[0], start[1]]], vis = {};
+        vis[start[0] + ',' + start[1]] = 1;
+        for (var h = 0; h < q.length; h++) {
+          var cur = q[h];
+          var pos = keyOf[cur[0] + ',' + cur[1]], wp = wingPos[pos];
+          // màu tại 2 ô chuẩn của vị trí
+          var ca = cur[0] === wp[0] ? solved[start[0]] : solved[start[1]];
+          var cb = cur[0] === wp[0] ? solved[start[1]] : solved[start[0]];
+          map[pos + ':' + ca + ',' + cb] = i;
+          moves.forEach(function (t) {
+            var p = M.permOf(t), inv = {};
+            // ô x chuyển tới ô y khi p[y] = x
+            var na = p.indexOf(cur[0]), nb = p.indexOf(cur[1]);
+            var key = na + ',' + nb;
+            if (!vis[key]) { vis[key] = 1; q.push([na, nb]); }
+          });
+        }
+      }
+      wingCheck.map = map; wingCheck.wingPos = wingPos;
+    }
+    var seen = {};
+    for (var k = 0; k < 24; k++) {
+      var wp2 = wingCheck.wingPos[k], id = wingCheck.map[k + ':' + st[wp2[0]] + ',' + st[wp2[1]]];
+      if (id === undefined || seen[id]) return { error: 'Có một cạnh có cặp màu không tồn tại hoặc bị trùng. Kiểm tra lại các ô cạnh.', bad: wp2 };
+      seen[id] = 1;
+    }
+    return {};
+  }
+
+  function solve4(st0) {
+    var c = readCorners(4, st0);
+    if (c.error) return cornerError(4, c);
+    if (sum(c.co) % 3) return { error: 'Có một góc bị xoay lệch (khối đã bị tháo ra lắp lại). Kiểm tra lại màu các góc.' };
+    var wc = wingCheck(st0);
+    if (wc.error) return wc;
+    var T = init4(), M = T.M, st = st0.slice(), out = [], stages = [];
+    function doMove(t) { st = applyPerm(st, M.permOf(t)); out.push(t); }
+    function cmask(col) { var m = 0; for (var i = 0; i < 24; i++) if (st[T.centers[i]] === col) m |= 1 << i; return m; }
+    function stage(name, desc, fn) {
+      var from = out.length; fn(); var to = out.length;
+      if (to > from) stages.push({ name: name, desc: desc, from: from, to: to });
+    }
+    // C1
+    stage('Tâm trắng-vàng', 'Đưa 8 ô tâm của mặt U và D lên đúng hai mặt trên/dưới.', function () {
+      var m = cmask(0) | cmask(3), guard = 0;
+      while (T.d1[m] > 0 && guard++ < 40) {
+        for (var k = 0; k < 36; k++) { var n = T.mv(T.MT[k], m); if (T.d1[n] === T.d1[m] - 1) { doMove(T.moves[k]); m = n; break; } }
+      }
+    });
+    stage('Tâm 4 mặt bên', 'Tách tâm U/D cho đúng mặt và đưa tâm F/B về hai mặt trước/sau.', function () {
+      var s = T.enc2(cmask(0), cmask(2) | cmask(5)), guard = 0;
+      while (T.d2[s] > 0 && guard++ < 40) {
+        var w = s >>> 16, fb = (s & 0xffff) << 8;
+        for (var k = 0; k < T.c2moves.length; k++) {
+          var t = T.MT[T.c2moves[k]], n = T.enc2(T.mv(t, w), T.mv(t, fb));
+          if (T.d2[n] === T.d2[s] - 1) { doMove(T.moves[T.c2moves[k]]); s = n; break; }
+        }
+      }
+      var guard2 = 0;
+      function key3() { return (((cmask(2) >> 8) & 0xff) << 8) | ((cmask(1) >> 16) & 0xff); }
+      var s3 = key3();
+      while (T.d3[s3] > 0 && guard2++ < 40) {
+        for (var j = 0; j < T.c3.length; j++) {
+          var g = ((s3 >> 8) & 0xff) << 8, rr = (s3 & 0xff) << 16;
+          var n3 = (((T.mv(T.c3[j].t, g) >> 8) & 0xff) << 8) | ((T.mv(T.c3[j].t, rr) >> 16) & 0xff);
+          if (T.d3[n3] === T.d3[s3] - 1) { T.c3[j].toks.forEach(doMove); s3 = n3; break; }
+        }
+      }
+    });
+    // ghép cạnh
+    var edgeOk = true;
+    stage('Ghép cạnh', 'Ghép 2 nửa của từng cạnh thành 12 cạnh hoàn chỉnh (dùng lớp giữa rồi trả lại).', function () {
+      var e = T.EF.map(function (x) { return st[x]; });
+      function paired(s) {
+        var n = 0;
+        for (var sl = 0; sl < 12; sl++) { var b = sl * 4; if (s[b] === s[b + 2] && s[b + 1] === s[b + 3]) n++; }
+        return n;
+      }
+      var cur = paired(e), guard = 0;
+      while (cur < 12 && guard++ < 40) {
+        var best = null;
+        for (var depth = 0; depth <= 4 && !best; depth++) {
+          var path = [];
+          (function dfs(s, d, lastF) {
+            if (d === 0) {
+              for (var k = 0; k < T.macros.length; k++) {
+                var mc = T.macros[k], ns = applyPerm(s, mc.p), pc = paired(ns);
+                if (pc > cur && (!best || pc > best.pc)) best = { pc: pc, toks: path.concat(mc.toks) };
+              }
+              return;
+            }
+            for (var m = 0; m < 18; m++) {
+              var fc = (m / 3) | 0;
+              if (fc === lastF || fc === lastF - 3) continue;
+              path.push(T.outer[m]);
+              dfs(applyPerm(s, T.outerP[m]), d - 1, fc);
+              path.pop();
+            }
+          })(e, depth, -1);
+        }
+        if (!best) { edgeOk = false; return; }
+        best.toks.forEach(doMove);
+        e = T.EF.map(function (x) { return st[x]; });
+        cur = paired(e);
+      }
+      if (cur < 12) edgeOk = false;
+    });
+    if (!edgeOk) return { error: 'Không ghép được cạnh. Kiểm tra lại màu các ô cạnh.' };
+    // parity
+    stage('Sửa parity', 'Trường hợp riêng của 4×4: lật 1 cạnh (OLL parity) hoặc đổi chỗ 2 cạnh (PLL parity).', function () {
+      var e = readEdges(4, st);
+      if (!e.error && sum(e.eo) % 2) T.OLLP.split(' ').forEach(doMove);
+      var cc = readCorners(4, st); e = readEdges(4, st);
+      if (!e.error && !cc.error && permParity(cc.cp) !== permParity(e.ep)) T.PLLP.split(' ').forEach(doMove);
+    });
+    var cc = readCorners(4, st), ee = readEdges(4, st);
+    if (cc.error || ee.error || sum(ee.eo) % 2 || permParity(cc.cp) !== permParity(ee.ep)) return { error: 'Màu nhập không hợp lệ (không đưa được về 3×3).' };
+    var r = kociembaSolve({ cp: cc.cp, co: cc.co, ep: ee.ep, eo: ee.eo });
+    if (!r) return { error: 'Không tìm được lời giải, thử lại nhé.' };
+    stage('Giải như 3×3', 'Bây giờ tâm và cạnh đã ghép xong, chỉ xoay lớp ngoài giống hệt khối 3×3.', function () { r.map(moveIdxToTok).forEach(doMove); });
+    return { moves: out, stages: stages };
+  }
+
+  // ===================== API CHUNG =====================
+  function simplifyStages(res) {
+    var moves = [], stages = [];
+    res.stages.forEach(function (s) {
+      var seg = simplify(res.moves.slice(s.from, s.to));
+      if (!seg.length) return;
+      stages.push({ name: s.name, desc: s.desc, from: moves.length, to: moves.length + seg.length });
+      moves = moves.concat(seg);
+    });
+    return { moves: moves, stages: stages };
+  }
+  function solve(N, colors) {
+    var it = interpret(N, colors);
+    if (it.error) return it;
+    var res;
+    if (N === 2) res = solve2(it.st);
+    else if (N === 3) res = solve3(it.st);
+    else if (N === 4) res = solve4(it.st);
+    else return { error: 'Chưa hỗ trợ khối ' + N + '×' + N + '.' };
+    if (res.error) return res;
+    res = simplifyStages(res);
+    var M = model(N), fin = M.apply(it.st, res.moves);
+    if (!M.isSolved(fin)) return { error: 'Lỗi: lời giải không đưa khối về trạng thái đã giải.' };
+    return { moves: res.moves, stages: res.stages, faceColor: it.faceColor };
+  }
+
+  function scramble(N, len) {
+    var out = [], last = -1, lastAxis = -1, n = len || (N === 2 ? 11 : N === 3 ? 22 : 40);
+    var bases = N >= 4 ? ['U', 'R', 'F', 'D', 'L', 'B', 'u', 'r', 'f'] : ['U', 'R', 'F', 'D', 'L', 'B'];
+    while (out.length < n) {
+      var b = Math.floor(Math.random() * bases.length);
+      if (b === last) continue;
+      out.push(bases[b] + ['', '2', "'"][Math.floor(Math.random() * 3)]);
+      last = b;
+    }
+    return out;
+  }
+  function warm(N) { if (N === 2) init2(); else if (N === 3) kociembaInit(); else if (N === 4) { kociembaInit(); init4(); } }
+
+  var API = { FACES: FACES, NORMALS: NORMALS, model: model, tokenInfo: tokenInfo, parseAlg: parseAlg, invertAlg: invertAlg,
+    simplify: simplify, interpret: interpret, solve: solve, scramble: scramble, warm: warm,
+    _int: { readCorners: readCorners, readEdges: readEdges, cubieMoves: cubieMoves, init4: init4, kociemba: kociemba, check3: check3 } };
+  G.RubikCore = API;
+
+  // Web Worker
+  if (typeof window === 'undefined' && typeof self !== 'undefined' && typeof self.postMessage === 'function' && typeof importScripts === 'function') {
+    self.onmessage = function (ev) {
+      var d = ev.data || {};
+      try {
+        if (d.type === 'warm') { warm(d.N); self.postMessage({ id: d.id, ok: true }); return; }
+        if (d.type === 'solve') {
+          var t0 = Date.now(), r = solve(d.N, d.colors);
+          r.ms = Date.now() - t0;
+          self.postMessage({ id: d.id, result: r });
+        }
+      } catch (e) { self.postMessage({ id: d.id, result: { error: 'Lỗi: ' + (e && e.message || e) } }); }
+    };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : (typeof self !== 'undefined' ? self : this));
+
+  </script>
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useMemo, useLayoutEffect, forwardRef, useImperativeHandle, useCallback } = React;
+    const RC = window.RubikCore;
+
+    // ===================== CẤU HÌNH =====================
+    // Thứ tự màu = thứ tự mặt khi khối đã giải: U trắng, R đỏ, F xanh lá, D vàng, L cam, B xanh dương
+    const PALETTE = [
+      { name: 'Trắng', hex: '#f3f5f8' }, { name: 'Đỏ', hex: '#d41f30' }, { name: 'Xanh lá', hex: '#12a150' },
+      { name: 'Vàng', hex: '#ffd60a' }, { name: 'Cam', hex: '#ff7417' }, { name: 'Xanh dương', hex: '#1d5fd8' }
+    ];
+    const GRAY = '#4a5263';
+    // Các loại khối. Thêm loại mới: thêm 1 dòng ở đây + bộ giải trong RubikCore.
+    const PUZZLES = [
+      { id: '2x2', N: 2, label: '2×2' },
+      { id: '3x3', N: 3, label: '3×3' },
+      { id: '4x4', N: 4, label: '4×4' },
+      { id: '5x5', label: '5×5', soon: true },
+      { id: 'pyra', label: 'Pyraminx', soon: true }
+    ];
+    const FACE_VN = { U: 'Trên', D: 'Dưới', R: 'Phải', L: 'Trái', F: 'Trước', B: 'Sau' };
+    const SPEEDS = [{ label: 'Chậm', ms: 750 }, { label: 'Vừa', ms: 380 }, { label: 'Nhanh', ms: 160 }];
+    const STORE = 'rubikSolverInput.v1';
+
+    function describeMove(tok) {
+      const t = RC.tokenInfo(tok, 4);
+      if (!t) return '';
+      const F = 'URFDLB'[t.face], name = FACE_VN[F];
+      let what;
+      if (t.layers.length === 2) what = '2 lớp phía ' + name;
+      else if (t.layers[0] === 1) what = 'lớp thứ hai phía ' + name + ' (lớp ngay sát mặt ' + name + ')';
+      else what = 'mặt ' + name;
+      const dir = t.q === 2 ? 'nửa vòng (180°)' : t.q === 1 ? '90° theo chiều kim đồng hồ' : '90° ngược chiều kim đồng hồ';
+      return 'Xoay ' + what + ' ' + dir + (t.q === 2 ? '' : ', khi nhìn thẳng vào mặt ' + name) + '.';
+    }
+
+    // ===================== ICON =====================
+    const I = {
+      play: <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>,
+      pause: <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z"/></svg>,
+      next: <svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 4.5v15l11-7.5zM17 4.5h2.5v15H17z"/></svg>,
+      prev: <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 4.5v15L8 12zM4.5 4.5H7v15H4.5z"/></svg>,
+      first: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v5h5"/></svg>,
+      shuffle: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h3.5c4 0 5 12 9 12H21M3 18h3.5c1.6 0 2.7-1.9 3.6-4.3M14 10.3C14.9 7.9 16 6 17.5 6H21M18 3l3 3-3 3M18 15l3 3-3 3"/></svg>,
+      check: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>,
+      erase: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>,
+      edit: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>,
+      eye: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+    };
+
+    // ===================== WORKER GIẢI =====================
+    let worker = null, reqId = 0;
+    const waiting = {};
+    function getWorker() {
+      if (worker !== null) return worker;
+      try {
+        const src = document.getElementById('rubik-core').textContent;
+        worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+        worker.onmessage = (e) => { const cb = waiting[e.data.id]; if (cb) { delete waiting[e.data.id]; cb(e.data); } };
+        worker.onerror = () => {
+          worker = false;
+          Object.keys(waiting).forEach((id) => { const cb = waiting[id]; delete waiting[id]; cb(runLocal(cb.msg)); });
+        };
+      } catch (e) { worker = false; }
+      return worker;
+    }
+    function runLocal(msg) {
+      if (msg.type === 'warm') { RC.warm(msg.N); return { ok: true }; }
+      return { result: RC.solve(msg.N, msg.colors) };
+    }
+    function callCore(msg) {
+      return new Promise((res) => {
+        const w = getWorker();
+        if (!w) { setTimeout(() => res(runLocal(msg)), 30); return; }
+        const id = ++reqId;
+        res.msg = msg;
+        waiting[id] = res;
+        w.postMessage(Object.assign({}, msg, { id }));
+      });
+    }
+
+    // ===================== KHỐI 3D (CSS 3D) =====================
+    const FACE_T = [
+      (h) => `rotateX(90deg) translateZ(${h}px)`, (h) => `rotateY(90deg) translateZ(${h}px)`, (h) => `translateZ(${h}px)`,
+      (h) => `rotateX(-90deg) translateZ(${h}px)`, (h) => `rotateY(-90deg) translateZ(${h}px)`, (h) => `rotateY(180deg) translateZ(${h}px)`
+    ];
+    const cubieCache = {};
+    function buildCubies(N) {
+      if (cubieCache[N]) return cubieCache[N];
+      const M = RC.model(N), m = N - 1, list = [];
+      for (let x = -m; x <= m; x += 2) for (let y = -m; y <= m; y += 2) for (let z = -m; z <= m; z += 2) {
+        if (Math.abs(x) !== m && Math.abs(y) !== m && Math.abs(z) !== m) continue;
+        const faces = [];
+        for (let f = 0; f < 6; f++) faces.push(M.find([x, y, z], f));
+        list.push({ p: [x, y, z], faces });
+      }
+      cubieCache[N] = list;
+      return list;
+    }
+    function layerCubies(N, tok) {
+      const t = RC.tokenInfo(tok, N);
+      if (!t) return [];
+      const n = RC.NORMALS[t.face];
+      return buildCubies(N).map((c, i) => [c, i]).filter(([c]) => t.layers.indexOf((N - 1 - (n[0] * c.p[0] + n[1] * c.p[1] + n[2] * c.p[2])) / 2) >= 0).map(([, i]) => i);
+    }
+    function layerStickers(N, tok) {
+      const cs = buildCubies(N), out = new Set();
+      layerCubies(N, tok).forEach((i) => cs[i].faces.forEach((s) => { if (s >= 0) out.add(s); }));
+      return out;
+    }
+
+    const Cube3D = forwardRef(function Cube3D({ N, colors, size = 280, onSticker, highlight, dim, hint = true }, ref) {
+      const cubies = buildCubies(N);
+      const u = size / N, h = u / 2;
+      const els = useRef([]);
+      const cubeEl = useRef(null);
+      const view = useRef({ rx: -26, ry: -36 });
+      const dirty = useRef(false);
+      const drag = useRef(null);
+      const baseT = (c) => `translate3d(${c.p[0] * h}px, ${-c.p[1] * h}px, ${c.p[2] * h}px)`;
+      const viewT = () => `rotateX(${view.current.rx}deg) rotateY(${view.current.ry}deg)`;
+
+      useImperativeHandle(ref, () => ({
+        animate(tok, ms) {
+          return new Promise((resolve) => {
+            const t = RC.tokenInfo(tok, N);
+            if (!t) { resolve(); return; }
+            const n = RC.NORMALS[t.face];
+            const target = t.q === 3 ? -90 : 90 * t.q;
+            const idx = layerCubies(N, tok);
+            const dur = Math.max(60, ms * (t.q === 2 ? 1.35 : 1));
+            const t0 = performance.now();
+            dirty.current = true;
+            const frame = (now) => {
+              const k = Math.min(1, (now - t0) / dur);
+              const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+              const a = target * e;
+              idx.forEach((i) => { const el = els.current[i]; if (el) el.style.transform = `rotate3d(${n[0]}, ${-n[1]}, ${n[2]}, ${a}deg) ${baseT(cubies[i])}`; });
+              if (k < 1) requestAnimationFrame(frame); else resolve();
+            };
+            requestAnimationFrame(frame);
+          });
+        },
+        resetView() { view.current = { rx: -26, ry: -36 }; if (cubeEl.current) cubeEl.current.style.transform = viewT(); }
+      }), [N, size]);
+
+      // khi màu mới đã vẽ xong thì bỏ góc quay tạm của lớp vừa xoay
+      useLayoutEffect(() => {
+        if (!dirty.current) return;
+        dirty.current = false;
+        cubies.forEach((c, i) => { const el = els.current[i]; if (el) el.style.transform = baseT(c); });
+      }, [colors]);
+
+      function down(e) {
+        drag.current = { x: e.clientX, y: e.clientY, rx: view.current.rx, ry: view.current.ry, moved: false, target: e.target };
+        try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+      function move(e) {
+        const d = drag.current;
+        if (!d) return;
+        const dx = e.clientX - d.x, dy = e.clientY - d.y;
+        if (!d.moved && Math.abs(dx) + Math.abs(dy) < 6) return;
+        d.moved = true;
+        view.current = { rx: Math.max(-89, Math.min(89, d.rx - dy * 0.45)), ry: d.ry + dx * 0.45 };
+        if (cubeEl.current) cubeEl.current.style.transform = viewT();
+      }
+      function up() {
+        const d = drag.current;
+        drag.current = null;
+        if (d && !d.moved && onSticker && d.target && d.target.dataset && d.target.dataset.i !== undefined) onSticker(+d.target.dataset.i);
+      }
+      const colorOf = (c) => (c === undefined || c === null || c < 0 ? GRAY : PALETTE[c].hex);
+      const box = Math.round(size * 1.75);
+      return (
+        <div className="stage3d">
+          <div className="scene" style={{ width: box, height: box, maxWidth: '100%' }} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+            <div className="cube" ref={cubeEl} style={{ transform: viewT() }}>
+              {cubies.map((c, i) => (
+                <div key={N + ':' + i} className="cubie" ref={(el) => (els.current[i] = el)}
+                  style={{ width: u, height: u, marginLeft: -h, marginTop: -h, transform: baseT(c) }}>
+                  {c.faces.map((s, f) => (
+                    <div key={f} className="cf" style={{ transform: FACE_T[f](h) }}>
+                      {s >= 0 && <div className={'st' + (highlight && highlight.has(s) ? ' hl' : '') + (dim && dim.has(s) ? ' dim' : '')} data-i={s} style={{ backgroundColor: colorOf(colors[s]) }} />}
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+          {hint && <div className="hint3d">Kéo để xoay xem các mặt{onSticker ? ' · bấm vào ô để tô màu' : ''}</div>}
+        </div>
+      );
+    });
+
+    // ===================== LƯỚI NHẬP MÀU =====================
+    const NET_POS = { 0: [1, 2], 4: [2, 1], 2: [2, 2], 1: [2, 3], 5: [2, 4], 3: [3, 2] };
+    function NetEditor({ N, colors, onPaint, bad, locked }) {
+      const painting = useRef(false);
+      const nn = N * N;
+      function paintAt(el) {
+        if (!el || !el.dataset || el.dataset.i === undefined) return;
+        onPaint(+el.dataset.i);
+      }
+      return (
+        <div className="netwrap">
+          <div className="net" style={{ '--n': N, '--cmax': (N === 2 ? 40 : N === 3 ? 30 : 23) + 'px' }}
+            onPointerDown={(e) => { if (locked) return; painting.current = true; paintAt(e.target); }}
+            onPointerMove={(e) => { if (!painting.current) return; paintAt(document.elementFromPoint(e.clientX, e.clientY)); }}
+            onPointerUp={() => (painting.current = false)} onPointerLeave={() => (painting.current = false)}>
+            {[0, 4, 2, 1, 5, 3].map((f) => (
+              <div key={f} className="face" style={{ gridRow: NET_POS[f][0], gridColumn: NET_POS[f][1], gridTemplateColumns: `repeat(${N}, var(--cell))` }}>
+                <b>{'URFDLB'[f]} · {FACE_VN['URFDLB'[f]]}</b>
+                {Array.from({ length: nn }, (_, k) => {
+                  const i = f * nn + k, c = colors[i];
+                  return <button key={k} data-i={i} className={'cell' + (bad && bad.has(i) ? ' bad' : '')} aria-label={'Ô ' + (k + 1) + ' mặt ' + FACE_VN['URFDLB'[f]]}
+                    style={{ backgroundColor: c >= 0 ? PALETTE[c].hex : GRAY }} />;
+                })}
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    // ===================== TRANG GIẢI =====================
+    function emptyInput(N) {
+      const M = RC.model(N), a = new Array(M.size).fill(-1);
+      if (N % 2 === 1) { const nn = N * N, mid = (nn - 1) / 2; for (let f = 0; f < 6; f++) a[f * nn + mid] = f; }
+      return a;
+    }
+    function loadInputs() {
+      try { const v = JSON.parse(localStorage.getItem(STORE) || '{}'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; }
+    }
+
+    function SolvePage({ N, cubeSize }) {
+      const M = RC.model(N);
+      const [inputs, setInputs] = useState(loadInputs);
+      const input = inputs[N] && inputs[N].length === M.size ? inputs[N] : emptyInput(N);
+      const [sel, setSel] = useState(0);
+      const [err, setErr] = useState(null);
+      const [bad, setBad] = useState(null);
+      const [busy, setBusy] = useState(false);
+      const [sol, setSol] = useState(null);
+      const [step, setStep] = useState(0);
+      const [playing, setPlaying] = useState(false);
+      const [anim, setAnim] = useState(false);
+      const [speed, setSpeed] = useState(1);
+      const cubeRef = useRef(null);
+      const animRef = useRef(false);
+
+      useEffect(() => { setSol(null); setErr(null); setBad(null); setStep(0); setPlaying(false); callCore({ type: 'warm', N }); }, [N]);
+      useEffect(() => { try { localStorage.setItem(STORE, JSON.stringify(inputs)); } catch (e) {} }, [inputs]);
+
+      function setInput(a) { setInputs((o) => Object.assign({}, o, { [N]: a })); setErr(null); setBad(null); }
+      function paint(i) { if (sol) return; if (input[i] === sel) return; const a = input.slice(); a[i] = sel; setInput(a); }
+      const counts = useMemo(() => { const c = [0, 0, 0, 0, 0, 0]; input.forEach((x) => { if (x >= 0) c[x]++; }); return c; }, [input]);
+      const filled = counts.reduce((a, b) => a + b, 0);
+
+      async function solve() {
+        setBusy(true); setErr(null); setBad(null);
+        const r = (await callCore({ type: 'solve', N, colors: input })).result;
+        setBusy(false);
+        if (!r || r.error) { setErr((r && r.error) || 'Có lỗi khi giải.'); if (r && r.bad) setBad(new Set(r.bad)); return; }
+        setSol({ moves: r.moves, stages: r.stages, start: input.slice(), ms: r.ms });
+        setStep(0); setPlaying(false);
+      }
+      function edit() { setSol(null); setStep(0); setPlaying(false); }
+
+      const colors = useMemo(() => (sol ? M.apply(sol.start, sol.moves.slice(0, step)) : input), [sol, step, input, N]);
+      const total = sol ? sol.moves.length : 0;
+
+      const doStep = useCallback(async (dir) => {
+        if (!sol || animRef.current) return false;
+        const k = step;
+        if (dir > 0 && k >= total) return false;
+        if (dir < 0 && k <= 0) return false;
+        animRef.current = true; setAnim(true);
+        const tok = dir > 0 ? sol.moves[k] : RC.invertAlg([sol.moves[k - 1]])[0];
+        if (cubeRef.current) await cubeRef.current.animate(tok, SPEEDS[speed].ms);
+        animRef.current = false;
+        setStep(k + dir); setAnim(false);
+        return true;
+      }, [sol, step, total, speed]);
+
+      useEffect(() => {
+        if (!playing || anim) return;
+        if (step >= total) { setPlaying(false); return; }
+        const t = setTimeout(() => doStep(1), speed === 0 ? 220 : 90);
+        return () => clearTimeout(t);
+      }, [playing, anim, step, total, doStep, speed]);
+
+      useEffect(() => {
+        if (!sol) return;
+        const key = (e) => {
+          if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+          if (e.key === ' ' && e.target && e.target.tagName === 'BUTTON') return;
+          if (e.key === 'ArrowRight') { e.preventDefault(); setPlaying(false); doStep(1); }
+          else if (e.key === 'ArrowLeft') { e.preventDefault(); setPlaying(false); doStep(-1); }
+          else if (e.key === ' ') { e.preventDefault(); setPlaying((p) => !p); }
+        };
+        window.addEventListener('keydown', key);
+        return () => window.removeEventListener('keydown', key);
+      }, [sol, doStep]);
+
+      function jump(k) { if (animRef.current) return; setPlaying(false); setStep(Math.max(0, Math.min(total, k))); }
+
+      const nextTok = sol && step < total ? sol.moves[step] : null;
+      const hl = useMemo(() => (nextTok && !playing ? layerStickers(N, nextTok) : null), [nextTok, playing, N]);
+      const curStage = sol ? sol.stages.find((s) => step >= s.from && step < s.to) : null;
+
+      return (
+        <div className="grid">
+          <div className="card">
+            <Cube3D ref={cubeRef} N={N} colors={colors} size={cubeSize} onSticker={sol ? null : paint} highlight={sol ? hl : bad} />
+            {sol ? (
+              <div>
+                {step >= total ? (
+                  <div className="done-banner">Xong! Khối đã được giải sau {total} bước.</div>
+                ) : null}
+                <div className="row" style={{ justifyContent: 'space-between' }}>
+                  <div className="count">Đã xoay <em>{step}</em> / {total} bước</div>
+                  <div className="small muted">{curStage ? curStage.name : step >= total ? 'Hoàn thành' : ''}</div>
+                </div>
+                <div className="pbar"><i style={{ width: (total ? (100 * step) / total : 100) + '%' }} /></div>
+                <div className="nowmove">
+                  <div className="tok">{nextTok || '—'}</div>
+                  <p>{nextTok ? <><b>Bước {step + 1}:</b> {describeMove(nextTok)}</> : 'Không còn bước nào. Bấm “Về đầu” để xem lại.'}</p>
+                </div>
+                <div className="ctrls">
+                  <button className="btn" onClick={() => jump(0)} disabled={step === 0} title="Về trạng thái ban đầu">{I.first} Về đầu</button>
+                  <button className="btn" onClick={() => { setPlaying(false); doStep(-1); }} disabled={step === 0 || anim} title="Lùi 1 bước (phím mũi tên trái)">{I.prev} Lùi</button>
+                  {playing
+                    ? <button className="btn primary" onClick={() => setPlaying(false)} title="Dừng (phím cách)">{I.pause} Dừng</button>
+                    : <button className="btn primary" onClick={() => setPlaying(true)} disabled={step >= total} title="Tự chạy (phím cách)">{I.play} Tự chạy</button>}
+                  <button className="btn" onClick={() => { setPlaying(false); doStep(1); }} disabled={step >= total || anim} title="Bước tiếp (phím mũi tên phải)">Bước tiếp {I.next}</button>
+                </div>
+                <div className="speed">Tốc độ
+                  <div className="seg">{SPEEDS.map((s, i) => <button key={i} className={speed === i ? 'on' : ''} onClick={() => setSpeed(i)}>{s.label}</button>)}</div>
+                </div>
+              </div>
+            ) : null}
+          </div>
+
+          <div className="card">
+            {!sol ? (
+              <div>
+                <h2>Nhập màu khối của bạn</h2>
+                <p className="small muted">Chọn một màu rồi bấm (hoặc kéo) lên các ô. Cầm khối cố định: mặt <b>F (Trước)</b> hướng về bạn, mặt <b>U (Trên)</b> ở trên. Mặt L, R, B: xoay cả khối sang ngang, giữ mặt trên ở trên. Mặt U: lật khối về phía mình (mặt F ở cạnh dưới hình). Mặt D: lật ngược lại (mặt F ở cạnh trên hình).</p>
+                <div className="palette" style={{ marginTop: 12 }}>
+                  {PALETTE.map((p, i) => (
+                    <button key={i} className={'sw' + (sel === i ? ' on' : '')} onClick={() => setSel(i)} title={p.name}>
+                      <i style={{ backgroundColor: p.hex }} />
+                      <span className={counts[i] === N * N ? 'full' : counts[i] > N * N ? 'over' : ''}>{counts[i]}/{N * N}</span>
+                    </button>
+                  ))}
+                </div>
+                <NetEditor N={N} colors={input} onPaint={paint} bad={bad} />
+                <div className="row" style={{ marginTop: 10 }}>
+                  <button className="btn" onClick={() => setInput(M.apply(M.solved(), RC.scramble(N)))}>{I.shuffle} Xáo ngẫu nhiên</button>
+                  <button className="btn" onClick={() => setInput(M.solved())}>{I.check} Khối đã giải</button>
+                  <button className="btn" onClick={() => setInput(emptyInput(N))}>{I.erase} Xoá màu</button>
+                </div>
+                {err && <div className="msg err">{err}</div>}
+                <div className="row" style={{ marginTop: 14, justifyContent: 'space-between' }}>
+                  <span className="small muted">Đã tô {filled}/{M.size} ô</span>
+                  <button className="btn primary big" onClick={solve} disabled={busy}>
+                    {busy ? <><span className="spin" /> Đang tính…</> : <>Giải khối này</>}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <div className="row" style={{ justifyContent: 'space-between' }}>
+                  <h2>Lời giải: {total} bước</h2>
+                  <button className="btn" onClick={edit} disabled={anim}>{I.edit} Sửa màu</button>
+                </div>
+                <p className="small muted">Cầm khối đúng hướng như lúc nhập màu (mặt F hướng về bạn, mặt U ở trên) rồi xoay theo từng bước. Các ô có viền trắng trên hình 3D là lớp sắp xoay. Bấm một bước bất kỳ để nhảy tới đó.</p>
+                {total === 0 && <div className="msg info">Khối này đã được giải rồi.</div>}
+                {sol.stages.map((s, si) => (
+                  <div key={si}>
+                    <div className={'stage-h' + (curStage === s ? ' cur' : '')} onClick={() => jump(s.from)} title={s.desc}>
+                      {si + 1}. {s.name} <span>{s.to - s.from} bước</span>
+                    </div>
+                    <div className="small muted" style={{ marginBottom: 6 }}>{s.desc}</div>
+                    <div className="moves">
+                      {sol.moves.slice(s.from, s.to).map((m, k) => {
+                        const i = s.from + k;
+                        return <button key={i} className={'mv' + (i < step ? ' done' : i === step ? ' cur' : '')} onClick={() => jump(i)} title={'Bước ' + (i + 1)}>{m}</button>;
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    // ===================== KHỐI MINH HOẠ CHO BÀI HỌC =====================
+    // top: 'white' (trắng trên) hoặc 'yellow' (lật ngược, vàng trên)
+    const TOP_YELLOW = [3, 1, 5, 0, 4, 2]; // màu của từng mặt khi lật x2
+    const DemoCube = forwardRef(function DemoCube({ N, top, dim, size }, ref) {
+      const M = RC.model(N);
+      const pal = top === 'yellow' ? TOP_YELLOW : [0, 1, 2, 3, 4, 5];
+      const [st, setSt] = useState(() => M.solved());
+      const [queue, setQueue] = useState(null); // {toks, i}
+      const [anim, setAnim] = useState(false);
+      const cube = useRef(null);
+      const busy = useRef(false);
+      const later = useRef(null);
+      const run = (fn) => { if (busy.current) later.current = fn; else fn(); };
+      useImperativeHandle(ref, () => ({
+        play(alg, fromCase) {
+          const toks = RC.parseAlg(alg, N);
+          run(() => { if (fromCase) setSt(M.apply(M.solved(), RC.invertAlg(toks))); setQueue({ toks, i: 0, alg }); });
+        },
+        move(tok) { if (busy.current) return; setQueue({ toks: [tok], i: 0, single: true }); },
+        reset() { run(() => { setQueue(null); setSt(M.solved()); }); },
+        scramble() { run(() => { setQueue(null); setSt(M.apply(M.solved(), RC.scramble(N))); }); }
+      }), [N]);
+      useEffect(() => {
+        if (!queue || anim || queue.i >= queue.toks.length) return;
+        const t = setTimeout(async () => {
+          if (busy.current) return;
+          busy.current = true; setAnim(true);
+          const tok = queue.toks[queue.i];
+          if (cube.current) await cube.current.animate(tok, queue.single ? 260 : 520);
+          busy.current = false;
+          setAnim(false);
+          if (later.current) {
+            const fn = later.current; later.current = null;
+            setSt((s) => M.apply(s, [tok]).slice());
+            fn();
+            return;
+          }
+          setSt((s) => M.apply(s, [tok]));
+          setQueue((q) => (q ? Object.assign({}, q, { i: q.i + 1 }) : q));
+        }, queue.i === 0 && !queue.single ? 550 : 60);
+        return () => clearTimeout(t);
+      }, [queue, anim]);
+      const colors = useMemo(() => st.map((x) => pal[x]), [st, top]);
+      const dimSet = useMemo(() => (dim ? new Set(dim) : null), [dim]);
+      return (
+        <div>
+          <Cube3D ref={cube} N={N} colors={colors} size={size} dim={dimSet} />
+          {queue && !queue.single ? (
+            <div className="demo-now">
+              {queue.toks.map((t, i) => <span key={i} className={i === queue.i ? 'cur' : i < queue.i ? 'done' : ''}>{t}</span>)}
+            </div>
+          ) : <div className="demo-now" />}
+        </div>
+      );
+    });
+
+    function Alg({ name, alg, demo, note, fromCase = true }) {
+      return (
+        <div className="alg">
+          <span className="nm">{name}</span>
+          <code>{alg}</code>
+          <button className="btn" onClick={() => demo.current && demo.current.play(alg, fromCase)}>{I.eye} Xem</button>
+          {note ? <div className="small muted" style={{ flexBasis: '100%' }}>{note}</div> : null}
+        </div>
+      );
+    }
+    function MovePad({ N, demo }) {
+      const outer = ['U', 'D', 'R', 'L', 'F', 'B'];
+      const rows = [outer, outer.map((m) => m + "'"), outer.map((m) => m + '2')];
+      if (N >= 4) rows.push(['u', 'd', 'r', 'l', 'f', 'b'], ['u', 'd', 'r', 'l', 'f', 'b'].map((m) => m + "'"));
+      return (
+        <div>
+          <div className="pad">
+            {rows.flat().map((m, i) => <button key={i} onClick={() => demo.current && demo.current.move(m)} title={describeMove(m)}>{m}</button>)}
+          </div>
+          <div className="row" style={{ marginTop: 8 }}>
+            <button className="btn" onClick={() => demo.current && demo.current.scramble()}>{I.shuffle} Xáo</button>
+            <button className="btn" onClick={() => demo.current && demo.current.reset()}>{I.first} Đặt lại</button>
+          </div>
+        </div>
+      );
+    }
+
+    function pieceStickers(N, kind) {
+      const M = RC.model(N), out = [];
+      for (let i = 0; i < M.size; i++) {
+        const k = i % (N * N), r = Math.floor(k / N), c = k % N;
+        const er = r === 0 || r === N - 1, ec = c === 0 || c === N - 1;
+        const type = er && ec ? 'corner' : er || ec ? 'edge' : 'center';
+        if (type !== kind) out.push(i);
+      }
+      return out;
+    }
+
+    // ===================== BÀI HỌC =====================
+    const LESSONS = [
+      {
+        id: 'parts', title: '1. Làm quen khối Rubik', N: 3,
+        body: (d, ctl) => (
+          <div>
+            <p>Khối Rubik có 6 mặt, mỗi mặt một màu khi đã giải xong. Màu đối diện nhau luôn cố định: <b>trắng – vàng</b>, <b>xanh lá – xanh dương</b>, <b>đỏ – cam</b>.</p>
+            <p>Khối được ghép từ nhiều <b>mảnh</b> nhỏ. Bấm các nút dưới đây để làm nổi một loại mảnh trên hình 3D:</p>
+            <div className="row" style={{ margin: '10px 0' }}>
+              <button className="btn" onClick={() => ctl.setDim(pieceStickers(ctl.N, 'center'))}>Ô tâm</button>
+              <button className="btn" onClick={() => ctl.setDim(pieceStickers(ctl.N, 'edge'))}>Mảnh cạnh</button>
+              <button className="btn" onClick={() => ctl.setDim(pieceStickers(ctl.N, 'corner'))}>Mảnh góc</button>
+              <button className="btn" onClick={() => ctl.setDim(null)}>Hiện hết</button>
+            </div>
+            <ul>
+              <li><b>Ô tâm</b> (3×3 có 6 ô): nằm giữa mặt và <b>không bao giờ đổi chỗ</b>. Tâm màu gì thì mặt đó phải thành màu ấy.</li>
+              <li><b>Mảnh cạnh</b> (12 mảnh): có 2 màu, nằm giữa hai góc.</li>
+              <li><b>Mảnh góc</b> (8 mảnh): có 3 màu.</li>
+            </ul>
+            <p>Đổi cỡ khối trên hình minh hoạ để so sánh:</p>
+            <div className="row" style={{ margin: '8px 0' }}>
+              {[2, 3, 4].map((n) => <button key={n} className={'btn' + (ctl.N === n ? ' primary' : '')} onClick={() => ctl.setN(n)}>{n}×{n}</button>)}
+            </div>
+            <ul>
+              <li><b>2×2</b>: chỉ có 8 góc, không có tâm và cạnh. Vì không có tâm, ta tự chọn mặt nào là mặt trắng.</li>
+              <li><b>4×4</b>: mỗi mặt có 4 ô tâm <b>di chuyển được</b>, mỗi cạnh gồm 2 nửa rời nhau. Cách giải: ghép tâm, ghép cạnh, rồi giải như 3×3.</li>
+            </ul>
+            <div className="tip">Mẹo: giải Rubik là đưa từng <b>mảnh</b> về đúng chỗ, không phải tô từng ô màu. Hãy luôn nghĩ “mảnh góc trắng–đỏ–xanh lá phải về đâu?”.</div>
+          </div>
+        )
+      },
+      {
+        id: 'notation', title: '2. Ký hiệu xoay', N: 3,
+        body: (d, ctl) => (
+          <div>
+            <p>Mỗi bước xoay được ghi bằng một chữ cái tiếng Anh, là tên mặt bị xoay. Cầm khối cố định: mặt <b>F</b> hướng về bạn, mặt <b>U</b> ở trên.</p>
+            <div className="legend">
+              <span className="kbd">U</span><span>Up – mặt <b>Trên</b></span>
+              <span className="kbd">D</span><span>Down – mặt <b>Dưới</b></span>
+              <span className="kbd">R</span><span>Right – mặt <b>Phải</b></span>
+              <span className="kbd">L</span><span>Left – mặt <b>Trái</b></span>
+              <span className="kbd">F</span><span>Front – mặt <b>Trước</b> (hướng về bạn)</span>
+              <span className="kbd">B</span><span>Back – mặt <b>Sau</b></span>
+            </div>
+            <ul>
+              <li>Chỉ có chữ, ví dụ <span className="kbd">R</span>: xoay mặt đó 90° <b>theo chiều kim đồng hồ</b> khi <b>nhìn thẳng vào mặt đó</b>.</li>
+              <li>Có dấu phẩy, ví dụ <span className="kbd">R'</span> (đọc là “R phẩy”): xoay 90° <b>ngược chiều kim đồng hồ</b>.</li>
+              <li>Có số 2, ví dụ <span className="kbd">R2</span>: xoay nửa vòng (180°), chiều nào cũng được.</li>
+              <li>Khối 4×4: chữ thường như <span className="kbd">r</span> là chỉ xoay <b>lớp thứ hai</b> bên phải (lớp trong). <span className="kbd">Uw</span> là xoay 2 lớp trên cùng một lúc.</li>
+            </ul>
+            <div className="tip">Mẹo nhớ chiều: <span className="kbd">R</span> đẩy mặt trước <b>lên trên</b>, <span className="kbd">L</span> kéo mặt trước <b>xuống dưới</b>, <span className="kbd">U</span> kéo mặt trước <b>sang trái</b>.</div>
+            <p>Thử bấm các nút để xem từng bước xoay trên hình:</p>
+            <div className="row" style={{ margin: '8px 0' }}>
+              {[2, 3, 4].map((n) => <button key={n} className={'btn' + (ctl.N === n ? ' primary' : '')} onClick={() => ctl.setN(n)}>{n}×{n}</button>)}
+            </div>
+            <MovePad N={ctl.N} demo={d} />
+            <p style={{ marginTop: 12 }}>Một chuỗi bước gọi là <b>công thức</b>. Thử xem công thức nổi tiếng “sexy move”, lặp 6 lần thì khối trở về như cũ:</p>
+            <Alg name="Sexy move" alg="R U R' U'" demo={d} fromCase={false} />
+          </div>
+        )
+      },
+      {
+        id: 'l3', title: '3. Giải 3×3 theo tầng', N: 3,
+        body: (d, ctl) => (
+          <div>
+            <p>Cách dễ nhất cho người mới: giải từng tầng từ dưới lên. Chỉ cần nhớ khoảng 6 công thức ngắn. Bấm <b>Xem</b> để thấy trường hợp và cách xoay.</p>
+            <h3>Bước 1. Dấu thập trắng</h3>
+            <p>Đưa 4 cạnh có màu trắng về quanh tâm trắng, sao cho màu còn lại của mỗi cạnh trùng với tâm mặt bên. Bước này tự nghĩ, không cần công thức. Mẹo: để mặt trắng ở dưới, tìm cạnh trắng ở tầng trên, xoay U cho màu bên của nó trùng tâm mặt trước rồi xoay mặt trước 2 lần.</p>
+            <Alg name="Đưa cạnh xuống" alg="F2" demo={d} note="Cạnh trắng ở tầng trên, ngay trên chỗ cần đến: xoay mặt trước 2 lần." />
+            <h3>Bước 2. Bốn góc trắng</h3>
+            <p>Lật cho mặt trắng xuống dưới. Đặt góc trắng ở tầng trên, ngay trên chỗ của nó (góc phải-trước), rồi lặp công thức đến khi góc vào đúng chỗ, mặt trắng hướng xuống.</p>
+            <Alg name="Chèn góc" alg="R U R' U'" demo={d} note="Lặp 1, 3 hoặc 5 lần tuỳ hướng của góc." />
+            <h3>Bước 3. Tầng giữa</h3>
+            <p>Tìm cạnh ở tầng trên không có màu vàng. Xoay U cho màu mặt trước của cạnh trùng tâm mặt trước, rồi đưa cạnh sang phải hoặc sang trái:</p>
+            <Alg name="Cạnh sang phải" alg="U R U' R' U' F' U F" demo={d} />
+            <Alg name="Cạnh sang trái" alg="U' L' U L U F U' F'" demo={d} />
+            <h3>Bước 4. Dấu thập vàng</h3>
+            <p>Mặt vàng ở trên. Nếu chưa có dấu cộng vàng, làm công thức (giữ chữ L vàng ở góc trái-sau, hoặc gạch ngang nằm ngang):</p>
+            <Alg name="Dấu thập" alg="F R U R' U' F'" demo={d} />
+            <h3>Bước 5. Cả mặt vàng</h3>
+            <Alg name="Sune" alg="R U R' U R U2 R'" demo={d} note="Lặp lại (xoay U để đổi góc đứng trước) đến khi cả mặt trên vàng." />
+            <h3>Bước 6. Góc vàng đúng chỗ</h3>
+            <Alg name="Đổi 3 góc" alg="U R U' L' U R' U' L" demo={d} note="Giữ góc đã đúng chỗ ở bên phải-trước rồi làm, lặp đến khi cả 4 góc đúng chỗ." />
+            <h3>Bước 7. Cạnh vàng đúng chỗ</h3>
+            <Alg name="Đổi 3 cạnh" alg="R U' R U R U R U' R' U' R2" demo={d} note="Giữ mặt đã xong ở phía sau. Xong bước này là khối được giải." />
+            <div className="tip">Hình minh hoạ đặt mặt trắng ở dưới, mặt vàng ở trên, giống như khi bạn giải thật từ bước 2.</div>
+          </div>
+        )
+      },
+      {
+        id: 'l2', title: '4. Giải 2×2', N: 2,
+        body: (d) => (
+          <div>
+            <p>Khối 2×2 chỉ có 8 góc nên giống 3×3 bỏ đi tâm và cạnh. Dùng lại các công thức góc của 3×3:</p>
+            <h3>Bước 1. Tầng trắng</h3>
+            <p>Chọn 1 góc trắng làm mốc, ghép dần 3 góc trắng còn lại vào cạnh nó (màu bên phải khớp nhau). Mỗi góc: đặt ở tầng trên rồi lặp:</p>
+            <Alg name="Chèn góc" alg="R U R' U'" demo={d} />
+            <h3>Bước 2. Mặt vàng</h3>
+            <p>Lật cho mặt trắng xuống dưới, lặp Sune đến khi mặt trên toàn vàng:</p>
+            <Alg name="Sune" alg="R U R' U R U2 R'" demo={d} />
+            <h3>Bước 3. Đưa góc vàng về chỗ</h3>
+            <p>Tìm 2 góc cạnh nhau có màu bên giống nhau, đặt chúng ở phía sau rồi làm:</p>
+            <Alg name="Đổi 2 góc" alg="R U R' U' R' F R2 U' R' U' R U R' F'" demo={d} note="Nếu không có cặp nào: làm 1 lần, cặp sẽ xuất hiện. Cuối cùng xoay U cho khớp." />
+            <div className="tip">Phần “Giải” với khối 2×2 luôn cho lời giải <b>ngắn nhất có thể</b> (không quá 11 bước), chỉ dùng U, R, F.</div>
+          </div>
+        )
+      },
+      {
+        id: 'l4', title: '5. Giải 4×4', N: 4,
+        body: (d) => (
+          <div>
+            <p>Cách phổ biến là <b>rút gọn về 3×3</b>: ghép tâm, ghép cạnh, rồi giải như 3×3. Trong game, chữ thường như <span className="kbd">r</span> là chỉ xoay lớp thứ hai.</p>
+            <h3>Bước 1. Ghép tâm</h3>
+            <p>Ghép 4 ô tâm cùng màu thành khối 2×2 trên mỗi mặt. Mẹo: dùng lớp trong để đưa ô tâm từ mặt này sang mặt kia, rồi trả lớp về.</p>
+            <Alg name="Chuyển tâm" alg="r U r'" demo={d} />
+            <Alg name="Chuyển tâm 2" alg="r U2 r'" demo={d} />
+            <div className="tip">Thứ tự tâm phải đúng như khối 3×3: trắng đối diện vàng, xanh lá đối diện xanh dương, đỏ đối diện cam. Thứ tự quanh khối theo các góc.</div>
+            <h3>Bước 2. Ghép cạnh</h3>
+            <p>Đưa 2 nửa của một cạnh lên cùng tầng giữa (phải-trước và trái-trước), xoay lớp trong <span className="kbd">d</span> để ghép, đưa cạnh đã ghép ra ngoài, rồi trả lớp về để tâm không bị hỏng:</p>
+            <Alg name="Ghép, cất, trả" alg="d R U R' d'" demo={d} />
+            <h3>Bước 3. Giải như 3×3</h3>
+            <p>Khi tâm và cạnh đã ghép, coi mỗi tâm 2×2 là một ô tâm, mỗi cạnh đôi là một mảnh cạnh. Chỉ xoay lớp ngoài (<span className="kbd">R U F</span>…) như khối 3×3.</p>
+            <h3>Bước 4. Parity (trường hợp riêng của 4×4)</h3>
+            <p>Đôi khi gặp tình huống không có ở 3×3: chỉ một cạnh bị lật, hoặc chỉ hai cạnh đổi chỗ. Khi đó dùng công thức riêng:</p>
+            <Alg name="OLL parity" alg="r2 B2 U2 l U2 r' U2 r U2 F2 r F2 l' B2 r2" demo={d} note="Lật cạnh ở trước-trên." />
+            <Alg name="PLL parity" alg="r2 U2 r2 Uw2 r2 u2" demo={d} note="Đổi chỗ cạnh trước-trên và sau-trên." />
+          </div>
+        )
+      },
+      {
+        id: 'howto', title: '6. Dùng phần Giải', N: 3,
+        body: (d, ctl) => (
+          <div>
+            <ol>
+              <li>Chọn cỡ khối ở trên cùng (2×2, 3×3, 4×4).</li>
+              <li>Mở tab <b>Nhập màu & Giải</b>. Chọn màu, bấm vào ô trên lưới mở (hoặc bấm thẳng lên hình 3D).</li>
+              <li>Mỗi màu phải đủ số ô (khung số chuyển xanh khi đủ). Nếu nhập sai, game chỉ ra ô bị nghi ngờ.</li>
+              <li>Bấm <b>Giải khối này</b>. Lời giải hiện thành từng bước, có số <b>bước đã xoay / tổng số bước</b>.</li>
+              <li>Bấm <b>Bước tiếp</b> để xoay từng bước cùng hình 3D, hoặc <b>Tự chạy</b> rồi <b>Dừng</b> bất cứ lúc nào. Phím tắt: mũi tên trái/phải, phím cách.</li>
+            </ol>
+            <div className="tip">Giữ khối đúng hướng trong suốt lúc giải: mặt F (Trước) luôn hướng về bạn, mặt U (Trên) luôn ở trên.</div>
+            <button className="btn primary" onClick={ctl.goSolve}>Mở phần Giải</button>
+          </div>
+        )
+      }
+    ];
+
+    function LearnPage({ cubeSize, goSolve }) {
+      const [li, setLi] = useState(0);
+      const lesson = LESSONS[li];
+      const [N, setN] = useState(lesson.N);
+      const [dim, setDim] = useState(null);
+      const top = lesson.id === 'l3' || lesson.id === 'l2' ? 'yellow' : 'white';
+      const demo = useRef(null);
+      useEffect(() => { setN(lesson.N); setDim(null); }, [li]);
+      useEffect(() => { setDim(null); }, [N]);
+      const ctl = { N, setN, setDim, goSolve };
+      return (
+        <div className="learn">
+          <nav className="lessons">
+            {LESSONS.map((l, i) => <button key={l.id} className={li === i ? 'on' : ''} onClick={() => setLi(i)}>{l.title}</button>)}
+          </nav>
+          <div className="card lesson">
+            <div className="text">
+              <h2>{lesson.title.replace(/^\d+\.\s*/, '')}</h2>
+              {lesson.body(demo, ctl)}
+            </div>
+            <div className="sticky">
+              <DemoCube key={N} ref={demo} N={N} top={top} dim={dim} size={cubeSize < 200 ? 112 : 170} />
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ===================== APP =====================
+    function useCubeSize() {
+      const get = () => Math.max(150, Math.min(250, Math.floor((window.innerWidth - 70) / 1.85)));
+      const [s, setS] = useState(get);
+      useEffect(() => { const f = () => setS(get()); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []);
+      return s;
+    }
+    function App() {
+      const [tab, setTab] = useState(() => (localStorage.getItem('rubikTab') || 'learn'));
+      const [pid, setPid] = useState(() => localStorage.getItem('rubikPuzzle') || '3x3');
+      const cubeSize = useCubeSize();
+      const pz = PUZZLES.find((p) => p.id === pid && !p.soon) || PUZZLES[1];
+      useEffect(() => { localStorage.setItem('rubikTab', tab); }, [tab]);
+      useEffect(() => { localStorage.setItem('rubikPuzzle', pz.id); }, [pz.id]);
+      const logo = ['#f3f5f8', '#d41f30', '#12a150', '#ffd60a', '#ff7417', '#1d5fd8', '#12a150', '#f3f5f8', '#d41f30'];
+      return (
+        <div className="wrap">
+          <div className="top">
+            <div className="brand">
+              <div className="logo">{logo.map((c, i) => <i key={i} style={{ backgroundColor: c }} />)}</div>
+              <div><h1>Giải Rubik</h1><small>Học cách giải, nhập màu khối của bạn, xem lời giải từng bước</small></div>
+            </div>
+            {window.self === window.top && <a className="back" href="./">Về Game Hub</a>}
+          </div>
+          <div className="bar">
+            <div className="seg" role="tablist">
+              <button className={tab === 'learn' ? 'on' : ''} onClick={() => setTab('learn')}>Học cơ bản</button>
+              <button className={tab === 'solve' ? 'on' : ''} onClick={() => setTab('solve')}>Nhập màu & Giải</button>
+            </div>
+            {tab === 'solve' && (
+              <div className="seg">
+                {PUZZLES.map((p) => (
+                  <button key={p.id} className={p.id === pz.id ? 'on' : ''} disabled={p.soon} onClick={() => setPid(p.id)}>
+                    {p.label}{p.soon ? <span className="soon">sắp có</span> : null}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          {tab === 'solve'
+            ? <SolvePage key={pz.id} N={pz.N} cubeSize={cubeSize} />
+            : <LearnPage cubeSize={cubeSize} goSolve={() => setTab('solve')} />}
+          <div className="foot">Bộ giải chạy ngay trong trình duyệt: 2×2 tối ưu, 3×3 thuật toán hai pha của Kociemba, 4×4 ghép tâm – ghép cạnh – giải như 3×3.</div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>

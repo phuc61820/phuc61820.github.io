@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bàn phím dùng chung — trang thử</title>
+<script src="../js/theme.js"></script>
+<script src="../js/keyboard.js?v=1"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; background: #0b1220; color: #e2e8f0; }
+  body.light-mode { color: #0f172a; }
+  main { max-width: 1200px; margin: 0 auto; padding: 20px 16px 40px; }
+  h1 { font-size: 22px; margin: 0 0 4px; padding-right: 50px; }
+  .sub { opacity: .7; margin: 0 0 16px; font-size: 14px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin: 10px 0; }
+  label { display: inline-flex; gap: 6px; align-items: center; font-size: 15px; cursor: pointer; }
+  input[type=text] { font-size: 22px; padding: 8px 12px; border-radius: 10px; border: 2px solid #475569; background: #0f172a; color: inherit; min-width: 0; }
+  body.light-mode input[type=text] { background: #fff; border-color: #94a3b8; }
+  #target { width: 220px; }
+  #typed { flex: 1 1 260px; }
+  #tip { min-height: 28px; font-size: 18px; font-weight: 600; color: #facc15; }
+  body.light-mode #tip { color: #a16207; }
+  #tip.done { color: #4ade80; }
+  body.light-mode #tip.done { color: #15803d; }
+  #board { margin: 14px 0; }
+  #log { font: 13px ui-monospace, monospace; opacity: .75; min-height: 18px; }
+  #selftest { font: 14px ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<button id="themeToggle" onclick="toggleMode()"></button>
+<main>
+  <h1>Bàn phím dùng chung</h1>
+  <p class="sub">Trang thử của <code>js/keyboard.js</code>: bấm phím thật hoặc chạm vào phím trên màn hình.</p>
+
+  <div class="row" id="opts">
+    <label><input type="checkbox" data-sec="fn"> Hàng F</label>
+    <label><input type="checkbox" data-sec="main" checked disabled> Cụm chữ</label>
+    <label><input type="checkbox" data-sec="nav"> Phím di chuyển</label>
+    <label><input type="checkbox" data-sec="num"> Cụm số</label>
+    <label><input type="checkbox" id="optFingers" checked> Tô màu ngón tay</label>
+    <label><input type="checkbox" id="optBumps" checked> Gờ F và J</label>
+  </div>
+
+  <div class="row">
+    <label>Chữ cần gõ <input type="text" id="target" value="mèo con"></label>
+    <input type="text" id="typed" placeholder="Gõ vào đây (Telex)" autocomplete="off" spellcheck="false">
+  </div>
+  <div id="tip"></div>
+
+  <div id="board"></div>
+  <div id="log"></div>
+  <pre id="selftest"></pre>
+</main>
+
+<script>
+/* ===== Trang thử ===== */
+const $ = (s) => document.querySelector(s);
+const board = $('#board'), typed = $('#typed'), target = $('#target'), tip = $('#tip'), log = $('#log');
+let kb = null, touchRaw = '';
+
+function sections() {
+  return [...document.querySelectorAll('[data-sec]')].filter((c) => c.checked).map((c) => c.dataset.sec);
+}
+function build() {
+  if (kb) kb.destroy();
+  kb = Keyboard.create(board, { sections: sections(), fingers: $('#optFingers').checked, bumps: $('#optBumps').checked });
+  kb.on('press', onPress);
+  guide();
+}
+function guide() {
+  const step = Keyboard.nextKey(target.value, typed.value);
+  if (!step) { kb.hint(null); tip.textContent = 'Xong rồi, giỏi quá!'; tip.className = 'done'; return; }
+  kb.hint(step.k);
+  tip.className = '';
+  tip.textContent = step.tip || ('Bấm phím ' + (step.k === ' ' ? 'dấu cách' : step.k.toUpperCase()));
+}
+function onPress(e) {
+  log.textContent = 'press: ' + e.code + '  char: ' + JSON.stringify(e.char) + '  shift: ' + e.shift + '  (' + e.source + ')';
+  if (e.source !== 'touch') return;
+  /* chạm trên màn hình: tự ghép chữ bằng Telex */
+  if (e.code === 'Backspace') touchRaw = touchRaw.slice(0, -1);
+  else if (e.char) touchRaw += e.char;
+  else return;
+  typed.value = Keyboard.telex(touchRaw);
+  guide();
+}
+typed.addEventListener('input', () => { touchRaw = typed.value; guide(); });
+target.addEventListener('input', () => { typed.value = ''; touchRaw = ''; guide(); });
+document.querySelectorAll('#opts input').forEach((c) => c.addEventListener('change', build));
+/* ?sec=fn,main,nav,num mở sẵn các phần */
+const secParam = new URLSearchParams(location.search).get('sec');
+if (secParam) document.querySelectorAll('[data-sec]').forEach((c) => { c.checked = c.dataset.sec === 'main' || secParam.split(',').includes(c.dataset.sec); });
+build();
+typed.focus();
+
+/* ===== Tự kiểm: ?selftest=1 ===== */
+function selftest() {
+  const out = [];
+  const ok = (cond, what) => { if (!cond) throw new Error(what); out.push(what); };
+  const fire = (type, code, key) => window.dispatchEvent(new KeyboardEvent(type, { code, key: key || '', bubbles: true }));
+  const has = (b, code, cls) => !!b.el.querySelector('[data-code="' + code + '"].' + cls);
+  const box = () => { const d = document.createElement('div'); document.body.appendChild(d); return d; };
+  const tap = (b, code) => b.el.querySelector('[data-code="' + code + '"]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+  kb.destroy();
+
+  const a = Keyboard.create(box(), { sections: ['main'] });
+  const b = Keyboard.create(box(), { sections: ['main'] });
+  fire('keydown', 'KeyA', 'a');
+  ok(has(a, 'KeyA', 'kb-down') && has(b, 'KeyA', 'kb-down'), 'hai bàn phím cùng lún phím A');
+  window.dispatchEvent(new Event('blur'));
+  ok(!a.el.querySelector('.kb-down') && !b.el.querySelector('.kb-down'), 'mất focus thì hết phím lún');
+
+  let got = 0;
+  b.on('press', () => got++);
+  a.destroy();
+  fire('keydown', 'KeyB', 'b'); fire('keyup', 'KeyB', 'b');
+  ok(got === 1, 'destroy một cái, cái còn lại vẫn nhận phím');
+  ok(document.querySelectorAll('#kb-style').length === 1, 'CSS chỉ chèn một lần');
+
+  b.lock('a');
+  fire('keydown', 'KeyA', 'a'); fire('keyup', 'KeyA', 'a');
+  ok(got === 1, 'phím đã khoá không phát press');
+  b.clear();
+
+  b.only('m'); b.only('e');
+  ok(!has(b, 'KeyE', 'kb-lock') && has(b, 'KeyM', 'kb-lock'), 'only() lần sau thay lần trước');
+  const lockedKey = b.el.querySelector('[data-code="KeyM"]');
+  ok(getComputedStyle(lockedKey).pointerEvents !== 'none', 'phím khoá vẫn nhận chạm (để giữ con trỏ)');
+  const pe = new PointerEvent('pointerdown', { bubbles: true, cancelable: true });
+  b.el.querySelector('.kb-box').dispatchEvent(pe);
+  ok(pe.defaultPrevented, 'chạm vào khoảng trống trong bàn phím không làm mất con trỏ');
+  b.clear();
+
+  b.hint('@');
+  ok(has(b, 'Digit2', 'kb-hint') && has(b, 'ShiftRight', 'kb-hint'), 'hint @ sáng phím 2 và Shift tay kia');
+  b.hint('a');
+  ok(!has(b, 'Digit2', 'kb-hint') && has(b, 'KeyA', 'kb-hint') && !has(b, 'ShiftRight', 'kb-hint'), 'hint mới thay hint cũ');
+
+  b.mark('s', 'ok');
+  ok(has(b, 'KeyS', 'kb-ok'), 'mark tô đúng');
+
+  let tev = null;
+  b.on('press', (e) => { tev = e; });
+  tap(b, 'KeyQ');
+  ok(tev && tev.source === 'touch' && tev.char === 'q', 'chạm phím Q phát press touch, char q');
+  tap(b, 'ShiftLeft'); tap(b, 'KeyQ');
+  ok(tev.char === 'Q' && tev.shift === true, 'chạm Shift rồi Q ra Q hoa');
+  tap(b, 'KeyQ');
+  ok(tev.char === 'q', 'Shift ảo chỉ giữ cho một lần chạm');
+  b.destroy();
+
+  const full = Keyboard.create(box(), { sections: ['fn', 'main', 'nav', 'num'] });
+  ok(full.el.querySelectorAll('[data-code]').length === 104, 'đủ bốn phần vẽ 104 phím');
+  ok(full.el.scrollWidth <= full.el.parentNode.clientWidth + 1, 'không tràn ngang');
+  full.destroy();
+  build();
+  return out.length;
+}
+if (/[?&]selftest=1/.test(location.search)) {
+  try { $('#selftest').textContent = 'PASS ' + selftest(); }
+  catch (e) { $('#selftest').textContent = 'FAIL ' + e.message; }
+}
+</script>
+</body>
+</html>
